@@ -1,6 +1,35 @@
-const C = 'kuarahy-v4.9', F = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
-// rede primeiro (sempre a versão nova quando online), cache como reserva offline
-self.addEventListener('fetch', e => { if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request))); });
+// Mude este nome a cada versão: o cache antigo é apagado na ativação.
+const CACHE_NAME = 'kuarahy-omr-v4.9.1';
+const CORE_ASSETS = ['./', './index.html', './manifest.json'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));
+  // Sem skipWaiting aqui: a versão nova espera o professor tocar em "Atualizar" (mensagem SKIP_WAITING).
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
+  const put = response => {
+    if (response && response.ok && sameOrigin) { const copy = response.clone(); caches.open(CACHE_NAME).then(c => c.put(event.request, copy)); }
+    return response;
+  };
+  // Páginas: rede primeiro (sempre a versão mais nova online), cache se estiver offline.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).then(put).catch(() => caches.match(event.request).then(c => c || caches.match('./index.html'))));
+    return;
+  }
+  // Demais arquivos: cache primeiro, atualiza em segundo plano.
+  event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(put)));
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});

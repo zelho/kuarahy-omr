@@ -1,25 +1,318 @@
-# Changelog — Kuarahy OMR
+# CHANGELOG
 
-## v4.9
-- Contorno da realidade aumentada muda de cor com transição suave (azul → âmbar → verde).
-- Anel de contagem regressiva em volta do botão 📸 enquanto a leitura estabiliza (captura automática).
-- **PWA:** instalável na tela inicial (manifest, ícones e service worker com rede primeiro e reserva offline).
+## v4.9.1 - 2026-12-01
 
-## v4.8
-- Desenho da AR separado da leitura, com previsão de movimento entre leituras.
-- Malha de bolhas em canvas auxiliar (pintada uma vez por leitura).
-- Profundidade: sombra sob a folha e bolhas marcadas "levantadas".
-- Vídeo reduzido (420 px) e efeitos leves automáticos em aparelho lento.
+- PWA: atualização só quando o professor toca em "Atualizar" (removido `skipWaiting()` da instalação; recarga só após o pedido, com confirmação se houver folha aberta).
+- Service worker: páginas com rede primeiro (cache só offline); demais arquivos cache primeiro; nome do cache versionado (`kuarahy-omr-v4.9.1`) — mudar a cada versão.
+- Arquivos alterados: `sw.js`, bloco de registro do service worker em `index.html`.
+- Validação: `node --check` e `#selftest` (worker e fallback) 90/90. Fluxo de atualização não testado em hospedagem real.
 
-## v4.7
-### Novo
-- **Seletor 📷 Foto / ⚡ Ao vivo** na câmera, salvo por aparelho. Foto continua o padrão e não executa código do modo ao vivo.
-- **Modo ⚡ Ao vivo:** leitura contínua no worker com vídeo reduzido (560 px). A nota salva vem sempre da leitura completa da foto final.
-- **Captura automática** quando a leitura se repete 3 vezes, com a folha alinhada (respeita o botão Auto).
-- **Proteções:** aviso e opção de trocar para Foto abaixo de 2 leituras/s; ritmo reduzido com bateria < 20%; leitura ~1/s quando não há folha no quadro.
-- **Realidade aumentada renovada:** contorno com cantos em L (pulso ao estabilizar), feixe de varredura com rótulo "Qn", bolhas com brilho verde/vermelho/âmbar, gabarito em ciano pontilhado, placar ao vivo, dica de enquadramento.
-- **Efeitos leves automáticos** em aparelho lento ou com pouca bateria (sem brilho).
-- **Permissão de câmera:** orientação passo a passo por plataforma (iPhone/Android/computador) e reabertura automática ao liberar.
+## v4.9 - 2026-12-01
 
-### Inalterado
-- Motor de leitura, correção e psicometria. Autoteste: 90/90.
+- Corrigido o caminho `createImageBitmap` no modo Ao vivo:
+  - quadro solicitado já reduzido para `pw × ph` com `resizeQuality: "low"`;
+  - fallback para `createImageBitmap(video)` quando o navegador não aceita opções;
+  - bitmap fechado com `finally` no worker;
+  - bitmap fechado no handler principal quando `run()` falha;
+  - `runLocal` converte `imageBitmap` em pixels ou rejeita com `NO_PIXELS`, sem enviar bitmap vazio ao motor.
+- Funções alteradas: `liveReadTick`, `OMRWorkerBridge` (`workerSource`, `runLocal`).
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Benchmark comparativo do processamento completo (5 folhas, 450 questões):
+  - worker: 526,1 ms antes → 515,4 ms depois (-10,7 ms; redução aproximada de 2,0%);
+  - fallback: 558,0 ms antes → 528,9 ms depois (-29,1 ms; redução aproximada de 5,2%);
+  - estes números não medem câmera real nem `createImageBitmap(video)`; o ganho específico do Ao vivo permanece estimado até teste com aparelho e folha reais.
+
+## v4.9 - 2026-12-01
+
+- Implementado backup e importação completos:
+  - botão "Exportar tudo (.json)" com metadados de formato e versão;
+  - botão "Importar (.json)" com validação de objeto raiz, versão, gabarito e registros;
+  - escolha antes da importação entre substituir todos os dados ou mesclar registros;
+  - mesclagem atualiza registro por ID ou nome e preserva registros não encontrados;
+  - primeira gravação de aluno solicita persistência durável via `navigator.storage.persist()`;
+  - rótulos atualizados na área de notas e análise.
+- Funções alteradas: `requestPersistentStorage`, `saveStudent`, `exportJSON`, `validateBackup`, `normalizeBackupRecord`, `mergeBackupRecords`, `importJSON`, `recomputeAllRecordTotals`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: item não é otimização de velocidade; antes/depois não se aplica.
+
+## v4.9 - 2026-12-01
+
+- Implementado pré-aquecimento sintético 2.9:
+  - substitui folha branca por folha sintética de 90 questões;
+  - usa inclinação, alinhamento e pontuação do mesmo gerador do `#selftest`;
+  - executa somente no primeiro idle após abertura normal;
+  - descarrega o resultado sintético e mantém a sessão limpa.
+- Função alterada: bloco `warm` no boot.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho estimado no tempo até a primeira leitura real; medir com `performance.now()` em aparelho real.
+
+## v4.9 - 2026-12-01
+
+- Implementado orçamento de quadro 2.10:
+  - `drawLiveAR` mede o tempo de desenho em `LIVE.drawMs`;
+  - após três desenhos acima de 8 ms, desativa `shadowBlur` e cantos arredondados;
+  - após 20 desenhos rápidos, restaura os efeitos;
+  - `omrLiveStats()` informa tempo de desenho e estado dos efeitos.
+- Funções alteradas: `drawLiveAR`, `window.omrLiveStats`, objeto `LIVE`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho estimado sem quadro de câmera real.
+
+## v4.9 - 2026-12-01
+
+- Implementada etapa de fluidez 3.1:
+  - modo em movimento redesenha a até 60 fps;
+  - modo calmo reduz para aproximadamente 30 fps;
+  - marcação de conteúdo estático como sujo para futuras pré-renderizações;
+  - orçamento de efeitos continua ativando modo reduzido acima de 8 ms.
+- Funções alteradas: `liveReadKick`, `liveApply`, objeto `LIVE`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho estimado sem câmera real; medir via `desenhoLiveMs`.
+
+## v4.9 - 2026-12-01
+
+- Implementada interpolação/fade das bolhas pendentes 3.2:
+  - bolhas pendentes iniciam transparentes e atingem opacidade suave em 260 ms;
+  - bolhas travadas mantêm pop independente da taxa de leitura;
+  - mudança de marcação registra horário em `LIVE.born`.
+- Funções alteradas: `drawLiveAR`, `liveApply`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho visual estimado, não medido em folha/câmera real.
+
+## v4.9 - 2026-12-01
+
+- Implementada resposta imediata ao toque 3.3:
+  - `pointerdown` aplica feedback visual imediato;
+  - classes são removidas em `pointerup/pointercancel`;
+  - ações do clique são adiadas em `requestAnimationFrame` + `setTimeout`;
+  - `touch-action: manipulation` aplicado aos controles principais.
+- Funções alteradas: listener `pointerdown`, listener `click`, CSS dos controles.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: responder visualmente abaixo de 100 ms depende do aparelho; processamento pesado não roda no `pointerdown`.
+
+## v4.9 - 2026-12-01
+
+- Implementados estados vazios/carregamento 3.4:
+  - tabela com muitos alunos mostra skeleton inicial;
+  - histórico é renderizado em lotes de 40 registros;
+  - detalhes de questões são renderizados em lotes de 50;
+  - filtro vazio mantém mensagem direta sem bloquear.
+- Funções alteradas: `renderHistoryTable`, `renderDetails`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho estimado em listas com centenas de alunos.
+
+## v4.9 - 2026-12-01
+
+- Implementadas transições 3.5:
+  - entrada das abas em 150 ms;
+  - cartões com transição curta sem bloquear interação;
+  - `prefers-reduced-motion` desativa animações e transições.
+- Funções alteradas: CSS da interface; nenhuma lógica de leitura alterada.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: não aplicável.
+
+## v4.9 - 2026-12-01
+
+- Implementada revisão rápida 3.6:
+  - lupa da região da questão sobre as opções A–E;
+  - teclado aceita A–E e `-` para branco;
+  - deslize no grid de questões avança para próxima dúvida;
+  - atalhos existentes de próxima dúvida e edição manual mantidos.
+- Funções alteradas: `renderDoubtMagnifier`, `renderQuickEditor`, listeners de teclado e gesto.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho visual/interação estimado; não medido em campo.
+
+## v4.9 - 2026-12-01
+
+- Implementada PWA 3.8:
+  - `manifest.json` com nome, cor e modo standalone;
+  - `sw.js` versionado com cache offline e limpeza de versões antigas;
+  - atualização ativa via banner "Nova versão disponível";
+  - toque no banner envia `SKIP_WAITING` e recarrega;
+  - worker continua em Blob nesta etapa por compatibilidade; separação física fica pendente.
+- Funções alteradas: registro do service worker e banner PWA no HTML.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Pendência explícita: migrar o worker completo para `omr-worker.js` próprio sem `toString()`.
+
+## v4.9 - 2026-12-01
+
+- Implementado modo lote 3.7 por toque e ordem da lista:
+  - lista de nomes/matrículas informada na inicialização;
+  - captura por toque existente continua responsável pela foto;
+  - folha confiável salva automaticamente;
+  - dúvidas, duplas ou foto ruim vão para fila de revisão;
+  - contador mostra corrigidas e pendências;
+  - resumo final informa corrigidas, revisão e média;
+  - botão desfaz a última folha corrigida.
+- Funções alteradas: `toggleBatchMode`, `processBatchPhoto`, `undoLastBatch`, `updateBatchUI`, `saveStudent`, `liveCapture`, `loadImageSource`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: ganho estimado em fluxo real; medir folhas corrigidas por minuto com a turma.
+
+## v4.9 - 2026-12-01
+
+- Implementada pré-alocação/reutilização de buffers na parte 2.1:
+  - histogramas e máscaras temporárias agora usam o pool existente;
+  - buffers de alinhamento/refino e medição são reutilizados;
+  - buffers acumuladores temporários (`Hv`, `Sm`) são limpos antes de cada uso;
+  - kernels cacheados continuam usando arrays próprios para evitar dados stale.
+- Funções alteradas: `createOMREngineCore`, em especial `findEdgeDirections`, `refineVec`, `getKernel` e `measureGeometry`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+  - benchmark final: 450/450 no worker e 450/450 no fallback.
+- Benchmark comparativo (5 folhas):
+  - worker: 419,8 ms antes → 377,0 ms depois (-42,8 ms; redução aproximada de 10,2%);
+  - fallback: 510,8 ms antes → 432,2 ms depois (-78,6 ms; redução aproximada de 15,4%);
+  - as medições refletem o ambiente headless atual; câmera real e aparelho físico ainda não foram testados.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementada otimização 2.2 no modo Ao vivo:
+    - questões já travadas deixam de receber novos votos;
+    - a quantidade de questões pendentes é registrada em `LIVE.pending`;
+    - `omrLiveStats()` passa a informar `pendentesAgora`;
+    - leitura estável reduz o ritmo entre 250 ms e 1400 ms conforme o percentual travado;
+    - dados continuam indo ao worker pelo mesmo pipeline completo; ganho real depende do teste com câmera.
+  - Funções alteradas: `liveVote`, `liveApply`, `liveReadTick`, `omrLiveStats`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado, não medido sem câmera; use `omrLiveStats()` em folha real.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementado rastreio de cantos 2.3 no modo Ao vivo:
+    - quadro anterior é reutilizado como palpite entre leituras;
+    - cantos são travados durante rastreamento para evitar nova busca completa;
+    - busca completa ocorre a cada 8 quadros ou quando `edgeRatio` ultrapassa 0,45;
+    - contadores `LIVE.frames` e `LIVE.fullSearch` controlam o ciclo.
+  - Funções alteradas: `liveReadTick`, `liveReadStop`, `LIVE`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado, não medido sem câmera; validar tempo por leitura com `omrLiveStats()`.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementado ritmo adaptativo 2.4 no modo Ao vivo:
+    - atraso calculado como tempo-alvo menos tempo gasto na leitura;
+    - mínimo de 40 ms aplicado fora da folha parada;
+    - bateria abaixo de 20% mantém intervalo mínimo de 1200 ms;
+    - folhas 100% travadas deixam de iniciar novas leituras até haver movimento/nova folha.
+  - Funções alteradas: `liveReadTick`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado, não medido sem câmera; validar `leiturasPorSegundo` e `msMedioPorLeitura` com `omrLiveStats()`.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementada etapa 2.5 no modo Ao vivo:
+    - usa `HTMLVideoElement.requestVideoFrameCallback()` quando disponível;
+    - cancelamento seguro ao sair do modo ao vivo;
+    - intervalo mínimo preservado pelo controle de `LIVE.nextFrame`;
+    - fallback continua usando `setTimeout(liveReadTick, delay)`.
+  - Funções alteradas: `liveScheduleFrame`, `liveReadKick`, `liveReadTick`, `liveReadStop`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado, não medido sem navegador/câmera real.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementada resolução adaptativa 2.6:
+    - leitura final começa em até 2200 px / 4,5 MP;
+    - após duas leituras acima de 1500 ms, reduz para 1700 px / 2,8 MP;
+    - após três leituras rápidas abaixo de 900 ms, volta ao modo alto;
+    - modo Ao vivo usa 640 px em aparelho lento e 900 px no padrão;
+    - `omrLiveStats()` informa `resolucaoAdaptativa`.
+  - Funções alteradas: `adaptFinalResolution`, `loadImageSource`, `liveReadTick`, `omrLiveStats`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado; dispositivo/aparelho lento real ainda não medido.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementado salvamento incremental 2.7 no IndexedDB:
+    - banco atualizado para versão 2 com objeto `students`;
+    - novos/alterados/alunos excluídos são gravados individualmente;
+    - estado principal guarda configurações sem repetir a lista inteira de alunos;
+    - backups antigos são migrados automaticamente na próxima carga;
+    - importação, limpeza e exclusão marcam somente registros afetados.
+  - Funções alteradas: `idbOpen`, `idbGetStudents`, `idbPutStudent`, `idbDeleteStudent`, `loadState`, `flushPersist`, `saveStudent`, ações `clearHistory/delRec/importJSON`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado em turmas grandes; comparar flushPersist com IndexedDB real em centenas de alunos.
+
+  ## v4.9 - 2026-12-01
+
+  - Implementada fila da galeria 2.8:
+    - entrada da galeria aceita seleção múltipla;
+    - fotos são processadas sequencialmente pelo worker;
+    - próxima foto é decodificada em segundo plano com `createImageBitmap`;
+    - contador informa folha atual e total da fila;
+    - resumo final informa quantas folhas foram processadas.
+  - Funções alteradas: `decodeImageFile`, `handleSingleImageFile`, `processGalleryQueue`, `handleImageFile`.
+  - Validação:
+    - `node --check`: passou.
+    - `#selftest`: 90/90 no modo worker.
+    - `#selftest-fallback`: 90/90 no modo fallback.
+  - Medição: ganho estimado em lote; medir tempo por folha com `omrBenchmark()`.
+
+## v4.9 - 2026-12-01
+
+- Implementado aviso de folha duplicada antes de salvar:
+  - detecta outro registro do mesmo dia com o mesmo nome/número;
+  - detecta respostas idênticas em outro registro do mesmo dia;
+  - pergunta explicitamente antes de confirmar o salvamento;
+  - preserva o salvamento normal de revisão do próprio registro.
+- Função alterada: `saveStudent`.
+- Validação:
+  - `node --check`: passou.
+  - `#selftest`: 90/90 no modo worker.
+  - `#selftest-fallback`: 90/90 no modo fallback.
+- Medição: item não é otimização de velocidade; antes/depois não se aplica.
