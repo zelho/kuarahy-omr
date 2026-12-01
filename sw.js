@@ -1,28 +1,6 @@
-/* Kuarahy OMR — funciona sem internet e se atualiza sozinho.
-   Página: busca na rede primeiro (pega a versão nova) e cai para a cópia salva quando estiver offline.
-   Ícones e manifesto: cópia salva primeiro. Ao publicar versão nova, basta trocar o index.html. */
-const CACHE = 'kuarahy-omr-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
-
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  const isPage = req.mode === 'navigate' || req.url.endsWith('/index.html');
-  if (isPage) {
-    e.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return res; })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
-    );
-  } else {
-    e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => {
-      const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return res;
-    })));
-  }
-});
+const C = 'kuarahy-v4.9', F = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
+// rede primeiro (sempre a versão nova quando online), cache como reserva offline
+self.addEventListener('fetch', e => { if (e.request.method !== 'GET') return;
+  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request))); });
