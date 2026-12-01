@@ -1502,9 +1502,9 @@ const V_MIN = 3, V_MIN_BLANK = 4, V_CAP = 12;           // votos mínimos; teto 
 const LIVE_LOCK_CAPTURE = 0.85;                          // fração de questões travadas para captura automática
 LIVE.votes = new Uint8Array(90 * V_SLOTS);
 LIVE.lockv = new Int8Array(90).fill(-1);                 // opção travada por questão (-1 = pendente)
-LIVE.locked = 0; LIVE.voteKey = ''; LIVE.searchSince = 0; LIVE.lockBorn = new Map();
+LIVE.locked = 0; LIVE.voteKey = ''; LIVE.searchSince = 0; LIVE.lockBorn = new Map(); LIVE.contraStreak = 0;
 function liveVotesReset() {
-  LIVE.votes.fill(0); LIVE.lockv.fill(-1); LIVE.locked = 0; LIVE.lockBorn.clear();
+  LIVE.votes.fill(0); LIVE.lockv.fill(-1); LIVE.locked = 0; LIVE.lockBorn.clear(); LIVE.contraStreak = 0;
 }
 const markSlot = m => m === 'DUPLA' ? V_DUP : OPTS.includes(m) ? OPTS.indexOf(m) : V_BLANK;
 function liveVoteLockOf(q) {
@@ -1530,7 +1530,12 @@ function liveVote(res, n) {
     if (!r || L < 0 || r.lowConfidence) continue;
     if (markSlot(r.marked) !== L) contra++;
   }
-  if (LIVE.locked >= 6 && contra >= Math.max(4, LIVE.locked * 0.25)) { liveVotesReset(); return false; }
+  if (LIVE.locked >= 6 && contra >= Math.max(4, LIVE.locked * 0.25)) {
+    // um único quadro ruim (reflexo, mão na frente) não apaga o progresso: precisa contrariar 2 leituras seguidas
+    if (++LIVE.contraStreak >= 2) { liveVotesReset(); return false; }
+    return true;   // quadro suspeito: não vota nele
+  }
+  LIVE.contraStreak = 0;
   const now = performance.now();
   let locked = 0;
   for (let q = 0; q < n; q++) {
@@ -1568,7 +1573,10 @@ function compareWithLive(snap) {
   }
   if (diff.length) {
     const list = diff.slice(0, 8).map(x => 'Q' + x).join(', ') + (diff.length > 8 ? ` (+${diff.length - 8})` : '');
-    toast(`⚠️ A foto divergiu da leitura ao vivo em ${diff.length} questão(ões): ${list}. Confira antes de salvar.`, 5200);
+    // marca como baixa confiança para aparecerem no filtro "Dúvidas" e no editor rápido
+    for (const it of snap.items) { const r = results[it.q]; if (r && !r.isManual && r.marked !== it.mark) r.lowConfidence = true; }
+    try { renderQuickEditor(); renderDetails(); requestDraw(); } catch (e) {}
+    toast(`⚠️ A foto divergiu da leitura ao vivo em ${diff.length} questão(ões): ${list}. Marquei como dúvida: confira antes de salvar.`, 5200);
   }
 }
 function updateLiveProgressUI() {
@@ -1651,20 +1659,24 @@ function liveApply(out, pw, ph) {
   const nc = out.corners.map(c => ({ x: c.x, y: c.y }));
   { const tn = performance.now(), dt = (tn - LIVE.t) / 1000;
     LIVE.vel = LIVE.target && dt > 0.03 && dt < 0.8 ? nc.map((c, i) => ({ x: (c.x - LIVE.target[i].x) / dt * 0.7, y: (c.y - LIVE.target[i].y) / dt * 0.7 })) : null; }
-  LIVE.lock = out.edgeRatio <= 0.6 ? nc.map(c => ({ ...c })) : null;
+  LIVE.lock = out.edgeRatio <= 0.3 ? nc.map(c => ({ ...c })) : null;   // alinhamento mediano não prende o rastreio: deixa o motor realinhar
   LIVE.target = nc; if (!LIVE.disp) LIVE.disp = nc.map(c => ({ ...c })); LIVE.meshDirty = true;
-  let ok = 0, bad = 0, blank = 0, dup = 0, readCount = 0, sig = '';
+  let ok = 0, bad = 0, blank = 0, dup = 0, readCount = 0, lowN = 0, sig = '';
   const marked = [];
   for (let q = 0; q < n; q++) {
     const r = res[q]; if (!r) continue;
-    const m = r.marked; sig += m; marked[q] = m;
+    const m = r.marked; sig += m; marked[q] = m; if (r.lowConfidence) lowN++;
     if (m === 'DUPLA') dup++; else if (!OPTS.includes(m)) blank++; else { readCount++; if (r.isCorrect) ok++; else bad++; }
     if (OPTS.includes(m) && LIVE.prevMarked[q] !== m) LIVE.born.set(q, performance.now());
   }
   LIVE.prevMarked = marked; LIVE.ok = ok; LIVE.bad = bad; LIVE.blank = blank; LIVE.dup = dup;
   LIVE.readCount = readCount; LIVE.t = performance.now();
   const answered = n - blank;
-  LIVE.state = out.edgeRatio <= 0.45 && answered >= 3 ? 'good' : out.edgeRatio <= 0.6 ? 'mid' : 'search';
+  // 'good' = alinhamento bom OU leitura nítida (poucas dúvidas e muitas respostas lidas) mesmo com edgeRatio alto
+  const strictOk = out.edgeRatio <= 0.45 && answered >= 3;
+  const clearOk = out.edgeRatio <= 0.85 && lowN / Math.max(1, n) <= 0.35 && readCount >= Math.max(5, n * 0.3);
+  LIVE.edgePct = Math.round(out.edgeRatio * 100);
+  LIVE.state = strictOk || clearOk ? 'good' : out.edgeRatio <= 0.6 ? 'mid' : 'search';
   // votos só de leituras bem alinhadas (movimento brusco não contamina); folha fora da mira por >1,5 s = próxima folha
   if (LIVE.state === 'good') { LIVE.searchSince = 0; liveVote(res, n); }
   else if (LIVE.state === 'search') {
@@ -1679,7 +1691,7 @@ function liveApply(out, pw, ph) {
   const badge = $('liveQualityBadge');
   if (badge) {
     badge.className = 'hud-chip' + (LIVE.state === 'good' ? ' hud-ok' : '');
-    badge.textContent = LIVE.state === 'search' ? 'Enquadre a folha inteira' : LIVE.state === 'mid' ? 'Alinhando a leitura…'
+    badge.textContent = LIVE.state === 'search' ? `Enquadre a folha inteira (${LIVE.edgePct}%)` : LIVE.state === 'mid' ? 'Alinhando a leitura…'
       : (S.autoSnap ? `⚡ ${LIVE.locked}/${n} travadas` : `⚡ ${LIVE.locked}/${n} travadas · toque em 📸`);
   }
   $('btnShutterCircle').style.setProperty('--p', S.autoSnap ? Math.min(1, lockFrac / LIVE_LOCK_CAPTURE).toFixed(2) : 0);
@@ -1764,6 +1776,12 @@ function drawLiveAR(ctx, cw, ch, dpr) {
   for (let q = 0; q < LIVE.n; q++) {
     const L = LIVE.lockv[q]; if (L < 0) continue;
     if (L >= 5) lBl++; else { const k = S.key[off + q]; if (k === '*' || OPTS[L] === k) lOk++; else lBad++; }
+  }
+  // provisório: questões ainda sem trava, mas lidas com confiança neste quadro, já entram na contagem
+  if (goodAR) for (let q = 0; q < LIVE.n; q++) {
+    if (LIVE.lockv[q] >= 0) continue;
+    const r = res[q]; if (!r || r.lowConfidence || !OPTS.includes(r.marked)) continue;
+    const k = S.key[off + q]; if (k === '*' || r.marked === k) lOk++; else lBad++;
   }
   for (const [txt, c] of [[`✓ ${lOk}`, '#4ade80'], [`✗ ${lBad}`, '#f87171'], [`◌ ${lBl}`, '#cbd5e1']]) { ctx.fillStyle = c; ctx.fillText(txt, cxp, py + 13 * dpr); cxp += ctx.measureText(txt).width + 11 * dpr; }
   const pct = Math.round(LIVE.locked / Math.max(1, LIVE.n) * 100);
