@@ -1517,7 +1517,13 @@ function liveReadKick() {
   if (capMode !== 'live' || !stream) return;
   if (!LIVE.timer && !LIVE.busy) LIVE.timer = setTimeout(liveReadTick, 200);
   if (!LIVE.raf) {
-    const loop = () => { LIVE.raf = 0; if (capMode !== 'live' || !stream || hasImage) return; requestDraw(); LIVE.raf = requestAnimationFrame(loop); };
+    let lastDraw = 0;
+    const loop = (ts) => {
+      LIVE.raf = 0; if (capMode !== 'live' || !stream || hasImage) return;
+      const calm = LIVE.state === 'good' && LIVE.same >= 2 && ts - (LIVE.lockT || 0) > 700;
+      if (!calm || ts - lastDraw > 95) { lastDraw = ts; requestDraw(); }
+      LIVE.raf = requestAnimationFrame(loop);
+    };
     LIVE.raf = requestAnimationFrame(loop);
   }
   if (!LIVE.batt && navigator.getBattery) navigator.getBattery().then(b => { LIVE.batt = b; }).catch(() => {});
@@ -1527,9 +1533,10 @@ async function liveReadTick() {
   if (capMode !== 'live') return;
   let delay = 120;
   try {
+    if (performance.now() < (LIVE.hold || 0)) { delay = 400; return; }
     if (!stream || hasImage || document.hidden || video.paused || !video.videoWidth || !video.videoHeight || !$('tab-scan').classList.contains('active') || LIVE.busy) { delay = 400; return; }
     LIVE.busy = true;
-    const maxDimension = LIVE.small ? 800 : 1152;
+    const maxDimension = LIVE.small ? 640 : 900;
     const scale = Math.min(1, maxDimension / video.videoWidth, maxDimension / video.videoHeight);
     const pw = Math.max(1, Math.round(video.videoWidth * scale)), ph = Math.max(1, Math.round(video.videoHeight * scale));
     if (!LIVE.canvas) { LIVE.canvas = document.createElement('canvas'); LIVE.ctx = LIVE.canvas.getContext('2d', { willReadFrequently: true }); }
@@ -1545,6 +1552,7 @@ async function liveReadTick() {
     if (out && out.ok && out.results && out.centersBuffer) liveApply(out, pw, ph);
     const now = performance.now();
     if (LIVE.state === 'search') { LIVE.hist = []; delay = 650; }
+    else if (LIVE.state === 'good' && LIVE.same >= 2) delay = 250;
     else {
       LIVE.hist.push(now); if (LIVE.hist.length > 8) LIVE.hist.shift();
       if (LIVE.hist.length >= 6) LIVE.rate = (LIVE.hist.length - 1) / ((now - LIVE.hist[0]) / 1000);
@@ -5925,6 +5933,7 @@ const ACTIONS = {
       toast('Aguarde a imagem da câmera estabilizar ou use "Fotografar Gabarito".');
       return;
     }
+    LIVE.hold = performance.now() + 5000; // libera o processador para a leitura final
     triggerShutterFeedback();
     autoSnapCooldown = Date.now() + 2600;
     loadImageSource(video, video.videoWidth, video.videoHeight, false, true);
