@@ -1490,7 +1490,7 @@ function liveReadStop() {
   clearTimeout(LIVE.timer); LIVE.timer = 0;
   cancelAnimationFrame(LIVE.raf); LIVE.raf = 0;
   try { $('btnShutterCircle').style.setProperty('--p', 0); } catch (e) {}
-  LIVE.target = null; LIVE.disp = null; LIVE.small = false; LIVE.vel = null; LIVE.hist = []; LIVE.same = 0; LIVE.sig = '';
+  LIVE.lock = null; LIVE.target = null; LIVE.disp = null; LIVE.small = false; LIVE.vel = null; LIVE.hist = []; LIVE.same = 0; LIVE.sig = '';
 }
 function liveReadKick() {
   if (capMode !== 'live' || !stream) return;
@@ -1508,14 +1508,14 @@ async function liveReadTick() {
   try {
     if (!stream || hasImage || document.hidden || video.paused || !video.videoWidth || !video.videoHeight || !$('tab-scan').classList.contains('active') || LIVE.busy) { delay = 400; return; }
     LIVE.busy = true;
-    const pw = LIVE.small ? 420 : 560, ph = clamp(Math.round(pw * video.videoHeight / video.videoWidth), 160, 1000);
+    const pw = LIVE.small ? 520 : 720, ph = clamp(Math.round(pw * video.videoHeight / video.videoWidth), 160, 1000);
     if (!LIVE.canvas) { LIVE.canvas = document.createElement('canvas'); LIVE.ctx = LIVE.canvas.getContext('2d', { willReadFrequently: true }); }
     if (LIVE.canvas.width !== pw || LIVE.canvas.height !== ph) { LIVE.canvas.width = pw; LIVE.canvas.height = ph; }
     LIVE.ctx.drawImage(video, 0, 0, pw, ph);
     const img = LIVE.ctx.getImageData(0, 0, pw, ph), t0 = performance.now();
     const out = await OMRWorkerBridge.run({
-      cmd: 'loadAndRun', rgbaBuffer: img.data.buffer, imgW: pw, imgH: ph, corners: S.corners, cornerLocks: [false, false, false, false],
-      qCount: S.qCount, dayOffset: dayOffset(), key: S.key, calib: S.calib, masterCapture: false, skipSnap: false, needSnap: true,
+      cmd: 'loadAndRun', rgbaBuffer: img.data.buffer, imgW: pw, imgH: ph, corners: LIVE.lock || S.corners, cornerLocks: [false, false, false, false],
+      qCount: S.qCount, dayOffset: dayOffset(), key: S.key, calib: S.calib, masterCapture: false, skipSnap: false, needSnap: false, /* rastreia: parte do último alinhamento e só refaz a busca da folha se a grade sair do lugar */
       enhanceContrastOn: false, manual: {}
     }, [img.data.buffer], () => {}, {});
     if (capMode !== 'live' || hasImage || !stream) return;
@@ -1542,6 +1542,7 @@ function liveApply(out, pw, ph) {
   const nc = out.corners.map(c => ({ x: c.x, y: c.y }));
   { const tn = performance.now(), dt = (tn - LIVE.t) / 1000;
     LIVE.vel = LIVE.target && dt > 0.03 && dt < 0.8 ? nc.map((c, i) => ({ x: (c.x - LIVE.target[i].x) / dt * 0.7, y: (c.y - LIVE.target[i].y) / dt * 0.7 })) : null; }
+  LIVE.lock = out.edgeRatio <= 0.5 ? nc.map(c => ({ ...c })) : null;
   LIVE.target = nc; if (!LIVE.disp) LIVE.disp = nc.map(c => ({ ...c })); LIVE.meshDirty = true;
   let ok = 0, bad = 0, blank = 0, dup = 0, sig = '';
   const marked = [];
@@ -1619,7 +1620,7 @@ function drawLiveAR(ctx, cw, ch, dpr) {
   ctx.strokeStyle = `rgba(255,255,255,.85)`; ctx.lineWidth = 1.6 * dpr; ctx.shadowColor = col; ctx.shadowBlur = SB * 10 * dpr;
   ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.lineTo(r1.x, r1.y); ctx.stroke(); ctx.restore();
   // 4) bolhas: malha discreta + marcações com brilho (verde = certo, vermelho = errado, âmbar = dupla, ciano = gabarito)
-  const rr = Math.max(2.5 * dpr, Math.min(GRID.radU * gW, GRID.radRow * gH / 44)), n = LIVE.n, res = LIVE.results, cx = LIVE.cx;
+  const goodAR = LIVE.state === 'good', rr = Math.max(2.5 * dpr, Math.min(GRID.radU * gW, GRID.radRow * gH / 44)), n = goodAR ? LIVE.n : 0, res = LIVE.results, cx = LIVE.cx;
   { // malha pintada uma vez por leitura num canvas auxiliar; nos quadros intermediários só é deslocada
     const mc = LIVE.mesh || (LIVE.mesh = document.createElement('canvas')), cen = { x: (Q[0].x + Q[1].x + Q[2].x + Q[3].x) / 4, y: (Q[0].y + Q[1].y + Q[2].y + Q[3].y) / 4 };
     if (LIVE.meshDirty || mc.width !== cw || mc.height !== ch || LIVE.meshRgb !== LIVE.state) {
@@ -1663,13 +1664,13 @@ function drawLiveAR(ctx, cw, ch, dpr) {
   const pwid = 226 * dpr, phei = 58 * dpr, px = (cw - pwid) / 2, py = 46 * dpr, rad = 16 * dpr;
   ctx.save(); ctx.beginPath(); ctx.moveTo(px + rad, py); ctx.arcTo(px + pwid, py, px + pwid, py + phei, rad); ctx.arcTo(px + pwid, py + phei, px, py + phei, rad); ctx.arcTo(px, py + phei, px, py, rad); ctx.arcTo(px, py, px + pwid, py, rad); ctx.closePath();
   ctx.fillStyle = 'rgba(6,14,32,.78)'; ctx.fill(); ctx.strokeStyle = `rgba(${rgb},.7)`; ctx.lineWidth = 1.3 * dpr; ctx.shadowColor = col; ctx.shadowBlur = SB * 8 * dpr; ctx.stroke(); ctx.restore();
-  const rx = px + 31 * dpr, ry = py + phei / 2, rrg = 20 * dpr, frac = n ? LIVE.ok / n : 0;
+  const rx = px + 31 * dpr, ry = py + phei / 2, rrg = 20 * dpr, frac = n ? LIVE.ok / LIVE.n : 0;
   ctx.save(); ctx.lineWidth = 5 * dpr; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(148,163,184,.25)'; ctx.beginPath(); ctx.arc(rx, ry, rrg, 0, TAU); ctx.stroke();
   ctx.strokeStyle = '#22c55e'; ctx.shadowColor = '#22c55e'; ctx.shadowBlur = SB * 8 * dpr; ctx.beginPath(); ctx.arc(rx, ry, rrg, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke(); ctx.restore();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${11 * dpr}px system-ui,sans-serif`; ctx.fillText(Math.round(frac * 100) + '%', rx, ry);
   ctx.textAlign = 'left'; ctx.font = `800 ${14 * dpr}px system-ui,sans-serif`;
   const tx = px + 62 * dpr; let cxp = tx;
-  for (const [txt, c] of [[`✓ ${LIVE.ok}`, '#4ade80'], [`✗ ${LIVE.bad}`, '#f87171'], [`◌ ${LIVE.blank + LIVE.dup}`, '#cbd5e1']]) { ctx.fillStyle = c; ctx.fillText(txt, cxp, py + 22 * dpr); cxp += ctx.measureText(txt).width + 10 * dpr; }
+  for (const [txt, c] of [[`✓ ${goodAR ? LIVE.ok : '–'}`, '#4ade80'], [`✗ ${goodAR ? LIVE.bad : '–'}`, '#f87171'], [`◌ ${goodAR ? LIVE.blank + LIVE.dup : '–'}`, '#cbd5e1']]) { ctx.fillStyle = c; ctx.fillText(txt, cxp, py + 22 * dpr); cxp += ctx.measureText(txt).width + 10 * dpr; }
   for (let i = 0; i < 3; i++) { ctx.fillStyle = i <= Math.min(2, LIVE.same) && LIVE.state === 'good' ? '#22c55e' : 'rgba(148,163,184,.3)'; ctx.fillRect(tx + i * 34 * dpr, py + 38 * dpr, 30 * dpr, 4 * dpr); }
   ctx.fillStyle = '#94a3b8'; ctx.font = `700 ${9.5 * dpr}px system-ui,sans-serif`;
   ctx.fillText(`${LIVE.eco ? '🔋 eco · ' : ''}${LIVE.rate ? LIVE.rate.toFixed(1) + '/s' : '…'}`, tx + 106 * dpr, py + 42 * dpr);
