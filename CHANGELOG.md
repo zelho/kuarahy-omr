@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v5.3.0 - 2026-12-24
+
+- **Câmera:** pede 2560×1440 (com quedas para 1080p/720p), `resizeMode: none`,
+  foco/exposição/balanço de branco contínuos com ponto de interesse no centro,
+  toque para focar agora move o ponto de interesse de verdade, refoco
+  automático quando a imagem fica borrada por alguns instantes e resolução
+  real da câmera no chip do HUD.
+- **AR:** grade fantasma com o centro das 450 bolhas, números das questões a
+  cada 5 linhas projetados na folha, anel de progresso (%) no canto e
+  suavização do deslocamento das bolhas (menos tremida do overlay).
+
 ## v5.2.0 - 2026-12-24
 
 - **Gabarito visível e sem armadilha:** chip no HUD da câmera mostra o gabarito
