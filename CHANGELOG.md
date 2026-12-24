@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.1.1 - 2026-12-24
+
+- Revisão da equipe: cartão da turma mostra progresso de entregas nesta prova e data de atualização; selo Ativa e botão Usar nesta correção.
+- QR de turma só é gerado se for legível (código até 1800 caracteres); turma grande vai por código/arquivo, com aviso de privacidade do QR.
+
 ## v6.1.0 - 2026-12-24
 
 - **Minhas turmas**: cadastro de turmas salvo no aparelho (cartões com turma ativa, usar/enviar/arquivo/excluir); usar uma turma carrega a lista em quem falta.
