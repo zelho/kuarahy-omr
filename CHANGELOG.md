@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v5.2.0 - 2026-12-24
+
+- **Gabarito visível e sem armadilha:** chip no HUD da câmera mostra o gabarito
+  salvo em uso (ex.: "Gabarito D1: EEEEEEEEEE… (90)") e um aviso na aba de
+  leitura aparece quando há gabarito digitado não salvo/incompleto, dizendo
+  qual gabarito anterior continua valendo — era assim que um gabarito "E"
+  digitado sem salvar parecia ser lido como "A" (padrão antigo).
+- **AR do ao vivo:** anel azul pulsante com ✓ na alternativa do gabarito
+  quando a marca travada está errada/branca/dupla (mostra onde era a certa),
+  letras A–E projetadas acima das duas colunas, partículas e ✓/✗ ao travar,
+  linha de varredura enquanto procura a folha. Efeitos desligam sozinhos em
+  aparelho lento (drawSlow), como o brilho já fazia.
+- **Precisão/velocidade do ao vivo:** voto ponderado por margem (leitura com
+  margem larga vale 2 e trava em 2 quadros bons; margem estreita continua
+  exigindo repetição), quadro de leitura maior (640/900 px; 520/640 no modo
+  reduzido) e intervalos entre leituras menores.
+
 ## v5.1.1 - 2026-12-24
 
 - Correção do autoteste/laboratório: removidas as barras de cabeçalho que a

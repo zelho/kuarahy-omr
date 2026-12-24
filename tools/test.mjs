@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 5.1.1', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '5.1.1', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 5.2.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '5.2.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -152,6 +152,18 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   recomputeRecordTotals(legRec);
   ok('backup legado sem days mantém nota na mescla', legRec.grade === 7.5 && legRec.total === 60 && legRec.ofTotal === 90,
      JSON.stringify([legRec.grade, legRec.total, legRec.ofTotal]));
+}
+
+// gabarito E: marca E é acerto, esperado é E (nunca A)
+{
+  const ctx = vm.createContext({ console, performance });
+  vm.runInContext(extract(index, 'decideCore'), ctx);
+  const scores = new Float32Array(450), concn = new Float32Array(450), rowZ = new Float32Array(90);
+  for (let q = 0; q < 90; q++) { for (let o = 0; o < 5; o++) scores[q * 5 + o] = 4; scores[q * 5 + 4] = 88; }
+  const otsu = () => 40;
+  const r = vm.runInContext('decideCore', ctx)(scores, concn, rowZ,
+    { daySize: 90, qCount: 90, dayOffset: 0, key: 'E'.repeat(180), calib: 0, masterCapture: false, manualMap: {} }, otsu);
+  ok('gabarito E reconhece E como certa', r.results.every(x => x.marked === 'E' && x.expected === 'E' && x.isCorrect));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
