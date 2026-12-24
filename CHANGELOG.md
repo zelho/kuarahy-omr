@@ -1,5 +1,58 @@
 # CHANGELOG
 
+## v5.1.0 - 2026-12-24
+
+Correções da avaliação completa (motor, dados e UX). Nenhum limiar fino de leitura
+foi alterado sem validação: as mudanças de motor são paridade, prova curta e borda.
+
+- **Paridade do motor (P0):** `omr-worker.js` regenerado da mesma fonte do
+  `index.html` (`tools/build_worker.py`) — em HTTPS lia com motor v5.0.4
+  (sem `gridPhase`, MU e limiares diferentes do fallback). Handshake de versão
+  no `ready`: worker de outra versão é recusado e o app usa o motor embutido,
+  avisando na tela. Versão única v5.1.0 em título, `APP_VERSION`, manifest,
+  cache do service worker, backup e changelog (`tools/check.py` confere).
+- **Service worker:** código (index/worker/manifest) com rede primeiro, para
+  nunca casar index novo com worker velho em cache; `CHANGELOG.md` virou asset
+  opcional (falha nele não derruba o offline).
+- **Persistência:** aluno salvo/excluído grava no IndexedDB na hora (sem
+  debounce), com fila pendente síncrona reaplicada no próximo boot se a aba
+  fechar no meio, indicador "Salvando…/Salvo ✓" e aviso claro se falhar.
+  Duas abas abertas agora se avisam (BroadcastChannel + evento `storage`).
+- **Importação segura:** limite de 20 MB antes de ler, validação estrita
+  (gabarito 90/180 A–E/*, ids únicos, `days`/respostas/notas conferidos),
+  mesclagem só por id (homônimo vira aluno separado, nunca sobrescreve em
+  silêncio), diálogo próprio Mesclar/Substituir/Cancelar, backup automático
+  dos dados atuais antes de importar e relatório final
+  (importados/homônimos/ignorados).
+- **Motor e lote:** `gridPhase` não penaliza mais a linha abaixo das questões
+  ativas em prova curta (a folha física tem sempre 45 linhas); lote salva
+  folha com dúvida/dupla como registro ⚠️ revisão (sem perder a leitura nem
+  reescanear), dupla fora das questões ativas não manda mais para revisão,
+  trava "folha já lida" só libera quando a folha sai do enquadramento ou a assinatura muda (nunca por relógio, para não recapturar a mesma folha como próximo aluno) e folha quase em branco captura.
+  Constantes impossíveis do ao vivo corrigidas para a escala real
+  (alinhamento 72/45 de 100, captura com 92% travadas, delays progressivos).
+- **Robustez:** `scoreBubble` renormaliza os pesos na borda da imagem;
+  timeout de quadro ao vivo de 5 s (descarta o quadro, não congela a câmera);
+  autoteste não destrói mais a folha aberta, pré-aquecimento não contamina a
+  sessão, laboratório ganhou prova curta (30/10) e paridade
+  worker × fallback no caso base.
+- **UX/acessibilidade:** questões e linhas de aluno acessíveis por teclado
+  (Enter/Espaço, `role=button`), abas com `tablist`/`aria-selected`, rótulos
+  nos campos e botões de ícone, alvos de toque de 44 px, botão "Instalar app"
+  quando o navegador oferece, CSV com proteção de fórmula em toda célula de
+  texto livre, backup só marcado após disparar o download e IDs duplicados
+  do modal QR corrigidos. Ícones otimizados (534 KB → 233 KB, mesmo visual).
+- Validação local (2026-12-24): `tools/check.py` verde (versão única, paridade
+  index × worker, sintaxe JS) e `tools/test.mjs` 14/14 — motor sintético
+  90/90, prova curta 30/30 e 10/10, worker externo simulado com marcas
+  idênticas ao fallback, importação (válido/inválidos/homônimo/legado).
+  Revisão independente do diff encontrou e foram corrigidos: job pendurado no
+  handshake, recaptura da mesma folha no lote, corrida no flush, backup legado
+  zerando nota na mescla, folha em branco sem strict, setas nas abas, desfazer
+  duplicando id e pré-aquecimento apagando folha aberta.
+  Ainda falta validar com folha/câmera reais e em hospedagem HTTPS
+  (`#selftest`, `#lab`, offline e atualização do PWA).
+
 ## v4.9.1 - 2026-12-01
 
 - PWA: atualização só quando o professor toca em "Atualizar" (removido `skipWaiting()` da instalação; recarga só após o pedido, com confirmação se houver folha aberta).

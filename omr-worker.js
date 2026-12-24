@@ -1,5 +1,8 @@
-/* Kuarahy OMR v5.0.4 — Web Worker dedicado */
+/* Kuarahy OMR v5.1.0 — Web Worker dedicado
+   GERADO por tools/build_worker.py a partir do index.html. Não edite à mão:
+   mude o motor no index.html e rode o script de novo. */
 'use strict';
+const APP_VERSION = '5.1.0';
 
 function createRingContrastTools() {
   const ringCache = new Map();
@@ -179,7 +182,7 @@ function createOMREngineCore() {
     radU: 0.0235,
     radRow: 0.42
   };
-  const MU = 0.04, MV = 0.03;
+  const MU = 0.032, MV = 0.03;
   const BLOCKS = [
     { col: 0, rows: [0, 1, 2, 3] },
     { col: 1, rows: [0, 1, 2, 3] },
@@ -402,7 +405,7 @@ function createOMREngineCore() {
         const dy = py[j] - yi;
         if (dy > L) break;
         const dx = px[j] - xi;
-        if (dx > L || dx < -L || dx * dx + dy * dy < 16) continue;
+        if (dx > L || dx < -L || dx * dx + dy * dy < 19) continue;
         Hv[(dy + L) * HS + dx + L]++;
         Hv[(L - dy) * HS + L - dx]++;
       }
@@ -857,7 +860,7 @@ function createOMREngineCore() {
     const K = getKernel(r), R = K.R, x0 = Math.round(cx), y0 = Math.round(cy);
     const inDx = K.inDx, inDy = K.inDy, inW = K.inW, nIn = K.nIn;
     const outDx = K.outDx, outDy = K.outDy, outW = K.outW, nOut = K.nOut;
-    let innerW = 0, coreW = 0, coreWSum = 0, outerW = 0, innerCount = 0, outerCount = 0;
+    let innerW = 0, coreW = 0, coreWSum = 0, outerW = 0, innerCount = 0, outerCount = 0, innerWSum = 0, outerWSum = 0;
     let minVal = 255, darkCount = 0, mass = 0, mx = 0, my = 0;
     const inkFloor = paper * 0.12, darkThr = paper * 0.62, coreR2 = (r * 0.62) * (r * 0.62);
     const inside = x0 - R >= 0 && x0 + R < w && y0 - R >= 0 && y0 + R < h;
@@ -866,21 +869,21 @@ function createOMREngineCore() {
       const base = y0 * w + x0;
       for (let i = 0; i < nIn; i++) {
         const dx = inDx[i], dy = inDy[i], v = buf[base + dy * w + dx], wt = inW[i];
-        innerW += v * wt;
+        innerW += v * wt; innerWSum += wt;
         if (dx * dx + dy * dy <= coreR2) { coreW += v * wt; coreWSum += wt; }
         if (v < minVal) minVal = v;
         if (v < darkThr) darkCount++;
         const ink = paper - v;
         if (ink > inkFloor) { mass += ink; mx += ink * dx; my += ink * dy; }
       }
-      for (let i = 0; i < nOut; i++) outerW += buf[base + outDy[i] * w + outDx[i]] * outW[i];
+      for (let i = 0; i < nOut; i++) { outerW += buf[base + outDy[i] * w + outDx[i]] * outW[i]; outerWSum += outW[i]; }
       innerCount = nIn; outerCount = nOut;
     } else {
       for (let i = 0; i < nIn; i++) {
         const dx = inDx[i], dy = inDy[i], px = x0 + dx, py = y0 + dy;
         if (px < 0 || px >= w || py < 0 || py >= h) continue;
         const v = buf[py * w + px], wt = inW[i];
-        innerW += v * wt; innerCount++;
+        innerW += v * wt; innerWSum += wt; innerCount++;
         if (dx * dx + dy * dy <= coreR2) { coreW += v * wt; coreWSum += wt; }
         if (v < minVal) minVal = v;
         if (v < darkThr) darkCount++;
@@ -890,10 +893,13 @@ function createOMREngineCore() {
       for (let i = 0; i < nOut; i++) {
         const px = x0 + outDx[i], py = y0 + outDy[i];
         if (px < 0 || px >= w || py < 0 || py >= h) continue;
-        outerW += buf[py * w + px] * outW[i]; outerCount++;
+        outerW += buf[py * w + px] * outW[i]; outerWSum += outW[i]; outerCount++;
       }
     }
     if (innerCount === 0) { SC = 0; SO = 0; return; }
+    // Renormaliza pelos pesos efetivamente lidos: pixel fora da imagem não vira "escuro".
+    if (innerWSum > 0) innerW /= innerWSum;
+    if (outerWSum > 0) outerW /= outerWSum;
     const bgVal = outerCount > 0 ? outerW : paper;
     const localPaper = Math.max(bgVal, paper * 0.8);
     const coreAvg = coreWSum > 0 ? coreW / coreWSum : innerW;
@@ -913,7 +919,7 @@ function createOMREngineCore() {
     );
     SO = mass > 0 ? Math.hypot(mx / mass, my / mass) / r : 0;
     if (SO > 0.52) sc *= (1 - Math.min(0.38, (SO - 0.52) * 0.68));
-    if (fillRatio < 0.12 && relDarkness > 0.25) sc *= 0.88;
+    if (fillRatio < 0.12 && relDarkness > 0.2625) sc *= 0.88;
     SC = clamp(sc * (0.94 + 0.06 * centerDominance), 0, 100);
   }
 
@@ -937,6 +943,34 @@ function createOMREngineCore() {
     return w[len >> 1];
   }
 
+  // Fase vertical global da grade: procura o deslocamento em y (até ±1,5 linhas) que melhor casa os círculos
+  // e penaliza círculos fora da grade (linhas -1 e nR devem estar vazias). Corrige grade deslocada de 1 linha.
+  function gridPhase(g, nR, part) {
+    // part: 0 = todas as linhas, 1 = terço superior (borda -1), 2 = terço inferior (borda nR)
+    const pitch = g.RH / (1 + 2 * MV) / (GRID.rows - 1), step = Math.max(2, g.r * 0.5);
+    if (nR < 8 || pitch < g.r * 1.6) return 0;
+    const t = Math.max(3, Math.floor(nR / 3)), rowsS = [];
+    const a = part === 2 ? nR - t : 0, b = part === 1 ? t : nR;
+    for (let row = a; row < b; row += (part ? 2 : 4)) rowsS.push(row);
+    rowsS.push(b - 1);
+    const xs = [0, 1, 2, 3, 4].map(o => (GRID.uCol1[o] + MU) / (1 + 2 * MU) * g.RW);
+    const cy0 = row => (row / (GRID.rows - 1) + MV) / (1 + 2 * MV) * g.RH;
+    const rm = (row, off) => { let m = 0; const cy = cy0(row) + off; for (let o = 0; o < 5; o++) { const c = ringContrast(g.norm, g.RW, g.RH, xs[o], cy, g.r, false); m += c > -900 ? c : 0; } return m / 5; };
+    let best = -1e9, bo = 0, base = 0;
+    const lim = pitch * (part ? 0.8 : 1.5);
+    for (let off = -lim; off <= lim + 0.01; off += step) {
+      let sum = 0;
+      for (let i = 0; i < rowsS.length; i++) sum += rm(rowsS[i], off);
+      sum /= rowsS.length;
+      // Folha física tem sempre 45 linhas: abaixo das questões ativas há bolha impressa, não penalizar.
+      const out = part === 1 ? rm(-1, off) : part === 2 ? (nR >= GRID.rows ? rm(nR, off) : 0) : (rm(-1, off) + (nR >= GRID.rows ? rm(nR, off) : 0)) / (nR >= GRID.rows ? 2 : 1);
+      const pen = sum - 0.8 * Math.max(0, out) - 0.004 * Math.abs(off);
+      if (Math.abs(off) < step / 2) base = pen;
+      if (pen > best) { best = pen; bo = off; }
+    }
+    return best > base + (part ? 12 : 6) ? bo : 0;
+  }
+
   function measureGeometry() {
     const g = geo, r = g.r, nQ = qCount;
     const shiftMax = Math.max(2, Math.round(r * 0.55)), step = shiftMax > 3 ? 2 : 1, fine = 1;
@@ -944,6 +978,18 @@ function createOMREngineCore() {
     let edge = 0, tot = 0;
     scores.fill(0); concn.fill(0);
     CS.ok = false; CS.dx.fill(0); CS.dy.fill(0);
+    let pT = 0, pB = 0;
+    { const p0 = gridPhase(g, rowsC[0], 0); pT = p0; pB = p0;
+      if (rowsC[0] >= 20) { const t1 = gridPhase(g, rowsC[0], 1), t2 = gridPhase(g, rowsC[0], 2);
+        if (p0 === 0 && (t1 !== 0 || t2 !== 0)) {
+          const nR0 = rowsC[0], objF = (a, b) => { let sm = 0, n = 0;
+            for (let row = 0; row < nR0; row += 3) { let m = 0; const cy = (row / (GRID.rows - 1) + MV) / (1 + 2 * MV) * g.RH + a + (b - a) * row / (nR0 - 1);
+              for (let o = 0; o < 5; o++) { const c = ringContrast(g.norm, g.RW, g.RH, (GRID.uCol1[o] + MU) / (1 + 2 * MU) * g.RW, cy, g.r, false); m += c > -900 ? c : 0; } sm += m / 5; n++; }
+            return sm / n; };
+          const gain = objF(t1, t2) - objF(0, 0);
+          if (gain > 5) { pT = t1; pB = t2; } }
+      } }
+    const phaseAt = row => pT + (pB - pT) * (rowsC[0] > 1 ? Math.min(1, row / (rowsC[0] - 1)) : 0);
 
     for (let col = 0; col < 2; col++) {
       const nR = rowsC[col];
@@ -952,7 +998,7 @@ function createOMREngineCore() {
       for (let row = 0; row < nR; row++) {
         const v = row / (GRID.rows - 1);
         for (let o = 0; o < 5; o++) {
-          const cx = (uc[o] + MU) / (1 + 2 * MU) * g.RW, cy = (v + MV) / (1 + 2 * MV) * g.RH;
+          const cx = (uc[o] + MU) / (1 + 2 * MU) * g.RW, cy = (v + MV) / (1 + 2 * MV) * g.RH + phaseAt(row);
           MG.nomX[row * 5 + o] = cx; MG.nomY[row * 5 + o] = cy;
           const sc0 = ringContrast(g.norm, g.RW, g.RH, cx, cy, r, false);
           let best = sc0, bx = 0, by = 0;
@@ -999,8 +1045,8 @@ function createOMREngineCore() {
       });
       if (nR >= 20) {
         const ev = (f, row) => clamp(f.a + f.b * row, -shiftMax, shiftMax), o = col === 0 ? 0 : 4, i0 = col === 0 ? 0 : 1, i1 = col === 0 ? 3 : 2;
-        CS.dx[i0] = ev(fx[o], 0); CS.dy[i0] = ev(fy, 0);
-        CS.dx[i1] = ev(fx[o], 44); CS.dy[i1] = ev(fy, 44);
+        CS.dx[i0] = ev(fx[o], 0); CS.dy[i0] = ev(fy, 0) + pT;
+        CS.dx[i1] = ev(fx[o], 44); CS.dy[i1] = ev(fy, 44) + pB;
         CS.ok = true;
       }
       const resX = pool('measureResX', nR, Float32Array), resY = pool('measureResY', nR, Float32Array), sX = pool('measureSX', nR, Float32Array), sY = pool('measureSY', nR, Float32Array);
@@ -1245,7 +1291,7 @@ function createOMREngineCore() {
 
 const core = createOMREngineCore();
 let sharedOC = null, sharedOCCtx = null;
-self.postMessage({ type: 'ready' });
+self.postMessage({ type: 'ready', version: APP_VERSION });
 
 self.onmessage = e => {
   const msg = e.data;
@@ -1271,8 +1317,8 @@ self.onmessage = e => {
         try { msg.imageBitmap.close(); } catch (_) {}
       }
     }
-    if (work && work.cmd === 'clear') {
-      if (sharedOC) { try { sharedOC.width = 0; sharedOC.height = 0; } catch (_) {} }
+    if (work && work.cmd === 'clear' && sharedOC) {
+      try { sharedOC.width = 0; sharedOC.height = 0; } catch (_) {}
       sharedOC = null; sharedOCCtx = null;
     }
     const out = core.handle(work, text => self.postMessage({ type: 'progress', seq: msg.seq, text }));

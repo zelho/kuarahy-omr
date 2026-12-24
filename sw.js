@@ -1,18 +1,25 @@
-// Mude este nome a cada versão: o cache antigo é apagado na ativação.
-const CACHE_NAME = 'kuarahy-omr-v5.0.5';
+// Kuarahy OMR v5.1.0 — mude CACHE_NAME a cada versão (mesma versão do index/worker/manifest).
+const CACHE_NAME = 'kuarahy-omr-v5.1.0';
+// Essenciais: se um faltar, a instalação falha (melhor que PWA quebrado em silêncio).
 const CORE_ASSETS = [
   './',
   './index.html',
   './omr-worker.js',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png',
-  './CHANGELOG.md'
+  './icon-512.png'
 ];
+// Opcionais: falha em um não derruba o offline inteiro.
+const OPTIONAL_ASSETS = ['./CHANGELOG.md'];
+// Arquivos de código: rede primeiro, para nunca casar index novo com worker velho em cache.
+const CODE_ASSETS = ['index.html', 'omr-worker.js', 'manifest.json', 'sw.js'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then(async cache => {
+      await cache.addAll(CORE_ASSETS);
+      await Promise.allSettled(OPTIONAL_ASSETS.map(url => cache.add(url)));
+    })
   );
   // Sem skipWaiting aqui: a versão nova espera o professor tocar em "Atualizar" (mensagem SKIP_WAITING).
 });
@@ -38,21 +45,22 @@ self.addEventListener('fetch', event => {
     }
     return response;
   };
-
-  // Páginas: rede primeiro (sempre a versão mais nova online), cache se estiver offline.
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then(put)
-        .catch(() =>
-          caches.match(event.request, { ignoreSearch: true })
-            .then(c => c || caches.match('./index.html'))
-        )
+  const networkFirst = () => fetch(event.request)
+    .then(put)
+    .catch(() =>
+      caches.match(event.request, { ignoreSearch: true })
+        .then(c => c || caches.match('./index.html'))
+        .then(c => c || new Response('', { status: 503, statusText: 'Offline' }))
     );
+
+  // Páginas e código: rede primeiro (sempre a versão mais nova online), cache se estiver offline.
+  const file = reqUrl.pathname.split('/').pop();
+  if (event.request.mode === 'navigate' || CODE_ASSETS.includes(file)) {
+    event.respondWith(networkFirst());
     return;
   }
 
-  // Demais arquivos: cache primeiro, com fallback seguro offline.
+  // Demais arquivos (ícones etc.): cache primeiro, com fallback seguro offline.
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
