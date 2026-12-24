@@ -1,5 +1,5 @@
-// Kuarahy OMR v5.1.0 — mude CACHE_NAME a cada versão (mesma versão do index/worker/manifest).
-const CACHE_NAME = 'kuarahy-omr-v5.1.0';
+// Kuarahy OMR v5.1.1 — mude CACHE_NAME a cada versão (mesma versão do index/worker/manifest).
+const CACHE_NAME = 'kuarahy-omr-v5.1.1';
 // Essenciais: se um faltar, a instalação falha (melhor que PWA quebrado em silêncio).
 const CORE_ASSETS = [
   './',

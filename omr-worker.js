@@ -1,8 +1,8 @@
-/* Kuarahy OMR v5.1.0 — Web Worker dedicado
+/* Kuarahy OMR v5.1.1 — Web Worker dedicado
    GERADO por tools/build_worker.py a partir do index.html. Não edite à mão:
    mude o motor no index.html e rode o script de novo. */
 'use strict';
-const APP_VERSION = '5.1.0';
+const APP_VERSION = '5.1.1';
 
 function createRingContrastTools() {
   const ringCache = new Map();

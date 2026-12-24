@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v5.1.1 - 2026-12-24
+
+- Correção do autoteste/laboratório: removidas as barras de cabeçalho que a
+  v5.1.0 desenhou na folha sintética — elas confundiam a detecção automática
+  de cantos (autoteste ao vivo no GitHub Pages caiu para 69/90; sem as barras,
+  a mesma simulação volta a 90/90). Nenhuma mudança no motor de leitura de
+  folha real.
+
 ## v5.1.0 - 2026-12-24
 
 Correções da avaliação completa (motor, dados e UX). Nenhum limiar fino de leitura
