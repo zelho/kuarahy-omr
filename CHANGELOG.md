@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.0.1 - 2026-12-24
+
+- UX do Caramelo (alunos por turma): prévia com confirmação ao importar
+  lista (contagem e duplicados), progresso entregues/total e botão
+  Copiar quem falta. Importar nunca apaga notas corrigidas.
+
 ## v6.0.0 - 2026-12-24
 
 - Alunos por turma: cole a lista (um por linha ou CSV), o app mostra quem
