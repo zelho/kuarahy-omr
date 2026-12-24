@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.0.4 - 2026-12-24
+
+- UX do Caramelo (mapa de calor): legenda cor+símbolo+texto, percentual
+  sempre com número de alunos (erros/total), aviso de amostra pequena e
+  anuladas fora da conta de dificuldade.
+
 ## v6.0.3 - 2026-12-24
 
 - UX do Caramelo (espelho do aluno): dia sem correção aparece como
