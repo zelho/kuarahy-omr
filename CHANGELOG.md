@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v5.4.0 - 2026-12-24
+
+- Design profissional: tema claro/escuro com preferência salva, cores com
+  significado (verde acerto, vermelho erro, âmbar atenção, azul informação),
+  painel inicial com cartões (alunos, média, revisão pendente, gabarito) e
+  estados vazios orientando o próximo passo.
+- Turma e prova atuais: campos persistidos, carimbados em cada folha salva,
+  filtro por turma nas notas e contexto no painel/relatório.
+- Fila de revisão: filtro único das folhas salvas pelo lote com dúvida,
+  com contador no painel e na aba Notas.
+- Relatório imprimível (PDF pelo navegador): lista ordenada por nome com
+  turma, notas por dia, acertos, média e marca de revisão pendente.
+- Backup/importação preservam turma/prova do registro (sanitizados).
+
 ## v5.3.3 - 2026-12-24
 
 - Segundo resumo do Lobo Vermelho aplicado: girar o aparelho agora atualiza o
