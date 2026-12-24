@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v5.3.3 - 2026-12-24
+
+- Segundo resumo do Lobo Vermelho aplicado: girar o aparelho agora atualiza o
+  aspecto do viewport/overlay no resize do vídeo (anéis não deslocam), e
+  questão travada não é definitiva — 3 leituras confiantes contrárias
+  destravam e revotam, em vez de erro sistemático travar errado para sempre.
+
 ## v5.3.2 - 2026-12-24
 
 - Revisão do Lobo Vermelho aplicada: anel azul do gabarito agora aparece
