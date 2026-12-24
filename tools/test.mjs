@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 5.4.1', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '5.4.1', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 5.4.2', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '5.4.2', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,

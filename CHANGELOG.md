@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v5.4.2 - 2026-12-24
+
+- Spec de design do Caramelo (quick wins): selo ⚠️ na aba Gabarito
+  enquanto algum dia estiver sem gabarito definido, e chip do gabarito
+  no HUD da câmera tocável, levando direto à aba Gabarito. Estado nunca
+  só por cor: selo e chip carregam ícone + texto.
+
 ## v5.4.1 - 2026-12-24
 
 - Revisão do Lobo Vermelho: casamento de aluno ao salvar agora é
