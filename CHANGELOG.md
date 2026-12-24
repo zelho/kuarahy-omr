@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v6.0.2 - 2026-12-24
+
+- Salvaguardas do Lobo Vermelho: QR de outra turma/prova pede confirmação
+  antes de configurar (nunca troca em silêncio) e banco de fotos de
+  regressão é local/privado, com .gitignore bloqueando fotos e manifest
+  no repositório público.
+
 ## v6.0.1 - 2026-12-24
 
 - UX do Caramelo (alunos por turma): prévia com confirmação ao importar

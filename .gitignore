@@ -1,0 +1,4 @@
+tools/banco-fotos/*.rgba
+tools/banco-fotos/*.png
+tools/banco-fotos/*.jpg
+tools/banco-fotos/manifest.json
