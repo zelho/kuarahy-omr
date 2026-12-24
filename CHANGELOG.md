@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.2.0 - 2026-12-24
+
+- Design e animações: abas fixas com vidro fosco e salto suave ao trocar, painéis e cartões subindo em cascata, botões com toque elástico, toast e modal com entrada animada, cartão de atenção pulsante, chips de alunos surgindo, foco visível e campos com brilho ao focar.
+- Organização: cartões com respiro e cantos consistentes, hierarquia visual reforçada; tudo respeita reduzir movimento do aparelho.
+
 ## v6.1.1 - 2026-12-24
 
 - Revisão da equipe: cartão da turma mostra progresso de entregas nesta prova e data de atualização; selo Ativa e botão Usar nesta correção.
