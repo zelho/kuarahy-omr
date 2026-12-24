@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.0.3 - 2026-12-24
+
+- UX do Caramelo (espelho do aluno): dia sem correção aparece como
+  "não corrigido" (nunca zero) e rodapé com prova, data e versão.
+
 ## v6.0.2 - 2026-12-24
 
 - Salvaguardas do Lobo Vermelho: QR de outra turma/prova pede confirmação

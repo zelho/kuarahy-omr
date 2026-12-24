@@ -2,7 +2,7 @@
 
 Leitor e corretor de gabaritos OMR (180 questões, 2 dias), 100% local no navegador:
 câmera ao vivo, modo lote, backup/importação, análise psicométrica e PWA offline.
-Versão atual: **v6.0.2** (veja o [CHANGELOG](CHANGELOG.md)).
+Versão atual: **v6.0.3** (veja o [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
