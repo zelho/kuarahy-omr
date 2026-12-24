@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v6.1.0 - 2026-12-24
+
+- **Minhas turmas**: cadastro de turmas salvo no aparelho (cartões com turma ativa, usar/enviar/arquivo/excluir); usar uma turma carrega a lista em quem falta.
+- **Importar lista por vários meios**: colar (numerada, WhatsApp, planilha nome;matrícula ou matrícula;nome, com cabeçalho), colar da área de transferência e arquivo .txt/.csv/.json, sempre com prévia e confirmação.
+- **Conectar celulares**: enviar turma por QR/código KTURMA1 ou arquivo .json (WhatsApp/e-mail/Drive) e receber fotografando o QR, colando o código ou importando o arquivo. Só a lista vai, sem notas.
+- Correção: turma/prova/lista agora são restauradas ao reabrir o app (antes não voltavam do armazenamento).
+
 ## v6.0.4 - 2026-12-24
 
 - UX do Caramelo (mapa de calor): legenda cor+símbolo+texto, percentual
