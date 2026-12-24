@@ -9,7 +9,7 @@
   "background_color": "#060d19",
   "theme_color": "#060d19",
   "description": "Corretor de provas OMR com leitura local.",
-  "version": "5.4.2",
+  "version": "5.4.3",
   "lang": "pt-BR",
   "categories": [
     "education",

@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v5.4.3 - 2026-12-24
+
+- Correção de overflow no celular (relato com captura do aparelho):
+  campo Prova, fileira de botões das Notas e rodapé não saem mais da
+  tela — min-width:0 nos grids, botões quebram em fileiras e
+  overflow-x contido.
+- Tela de carregamento animada: logo pulsante, nome do app e barra de
+  progresso ao abrir, saindo com fade; respeita reduzir movimento.
+
 ## v5.4.2 - 2026-12-24
 
 - Spec de design do Caramelo (quick wins): selo ⚠️ na aba Gabarito
