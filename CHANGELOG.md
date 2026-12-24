@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v5.3.2 - 2026-12-24
+
+- Revisão do Lobo Vermelho aplicada: anel azul do gabarito agora aparece
+  também em questão travada em branco/dupla (antes só em letra errada, contra
+  o prometido); voto ponderado mais cauteloso — margem para valer 2 subiu de
+  25 para 35, branco só vale 2 bem abaixo do limiar e prova curta (≤10) não
+  usa peso 2, para não travar errado rápido demais.
+
+## v5.3.1 - 2026-12-24
+
+- Revisão do Caramelo aplicada: estado explícito "gabarito não definido"
+  (chip âmbar no HUD + aviso nas abas Corrigir e Gabarito) até o primeiro
+  salvamento — padrão todo "A" não parece mais gabarito legítimo; texto do
+  aviso honesto sobre salvar ao sair da aba; mudança só de nº de questões/
+  nota máxima também conta como não salvo; chip do HUD âmbar quando há
+  gabarito pendente e mais curto; partículas limitadas às mais recentes e
+  efeitos desligados em eco/aparelho pequeno e com prefers-reduced-motion;
+  legenda "azul = gabarito" no placar do AR.
+
 ## v5.3.0 - 2026-12-24
 
 - **Câmera:** pede 2560×1440 (com quedas para 1080p/720p), `resizeMode: none`,
