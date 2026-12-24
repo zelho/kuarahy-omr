@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v5.4.1 - 2026-12-24
+
+- Revisão do Lobo Vermelho: casamento de aluno ao salvar agora é
+  nome + turma + prova; homônimo de outra turma/prova não funde nem
+  sobrescreve registro, e registro antigo sem turma não casa com folha
+  nova de turma definida.
+
 ## v5.4.0 - 2026-12-24
 
 - Design profissional: tema claro/escuro com preferência salva, cores com
