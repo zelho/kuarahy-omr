@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v6.0.0 - 2026-12-24
+
+- Alunos por turma: cole a lista (um por linha ou CSV), o app mostra quem
+  falta corrigir nesta turma/prova e tocar no nome já preenche a folha.
+- Folha imprimível com QR (turma/prova/dia/nº de questões): ao fotografar,
+  o QR é lido (BarcodeDetector, quando o navegador suporta) e configura
+  turma, prova e questões sozinho.
+- Modelos de prova: 10/20/30/45/90 questões num toque.
+- Espelho do aluno imprimível/PDF e mapa de calor das questões mais erradas.
+- Folha invertida 180°: leitura ruim com alinhamento difícil dispara
+  virada automática e releitura.
+- Banco de fotos de regressão em tools/banco-fotos (+ tools/regression.mjs).
+- Prova curta de 10: segue em investigação (70% no lab com ruído; 10/10
+  limpa nos testes locais) — sem mexer em limiar sem foto real.
+
 ## v5.4.3 - 2026-12-24
 
 - Correção de overflow no celular (relato com captura do aparelho):
