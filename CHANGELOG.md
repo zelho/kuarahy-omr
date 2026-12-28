@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.3.0 - 2026-12-28
+
+- Exportação Excel (.xlsx) profissional, gerada 100% no aparelho (sem biblioteca nem servidor): abas Notas, Respostas (Q1–Q180), Análise de itens (P, D, r_pbis, distratores, alertas) e Resumo, com números de verdade (ordenáveis/filtráveis), cabeçalho destacado, primeira linha congelada e filtro automático. Botão principal na aba Notas & Análise; CSV continua disponível.
+- Núcleo de leitura intocado.
+
 ## v6.2.0 - 2026-12-24
 
 - Design e animações: abas fixas com vidro fosco e salto suave ao trocar, painéis e cartões subindo em cascata, botões com toque elástico, toast e modal com entrada animada, cartão de atenção pulsante, chips de alunos surgindo, foco visível e campos com brilho ao focar.

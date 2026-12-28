@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.2.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.2.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.3.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.3.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -173,6 +173,19 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const parse = vm.runInContext('parseStudentList', ctx);
   const r = parse('Nome;Matrícula\n1. Ana Souza;2026001\n2) Bruno Lima\n- Carla Reis - 2026003\n2026004;Diego Melo\nAna Souza;2026001\n\nÉrica Paz');
   ok('parser lista numerada/CSV/matrícula', r.students.length === 5 && r.students[0].code === '2026001' && r.students[3].name === 'Diego Melo' && r.dup === 1, JSON.stringify(r));
+}
+
+// ---------- exportação Excel (.xlsx) ----------
+{
+  const ctx = vm.createContext({ console, TextEncoder, safeText: v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v });
+  const a = index.indexOf('const _crcTable'), b = index.indexOf('const _r2=');
+  vm.runInContext(index.slice(a, b), ctx);
+  const build = vm.runInContext('buildXLSX', ctx);
+  const bytes = build([{ name: 'Notas', rows: [['Aluno', 'Nota'], ['=PERIGO', 7.5], ['Ana <b>', 10]], widths: [30, 10] }]);
+  const head = Buffer.from(bytes.slice(0, 2)).toString();
+  const txt = Buffer.from(bytes).toString('utf8');
+  ok('xlsx é ZIP válido com abas e número de verdade', head === 'PK' && txt.includes('xl/worksheets/sheet1.xml') && txt.includes('<v>7.5</v>') && txt.includes('Ana &lt;b&gt;'));
+  ok('xlsx neutraliza fórmula em nome', txt.includes("'=PERIGO") && !txt.includes('<t xml:space="preserve">=PERIGO'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
