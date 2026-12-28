@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.16.0 - 2026-12-28
+
+- **Relatório para a coordenação — resumo por turma** em Notas & Análise: todas as turmas e provas salvas de uma vez (sem usar o filtro), com alunos, média, mediana, maior/menor nota, quantos ficaram acima do corte (usa a nota de corte da recuperação), revisão pendente e folhas sem nota — ordenado da maior média para a menor, com o geral no fim.
+- **Enviar/Copiar relatório** gera texto pronto para WhatsApp/e-mail e **Coordenação (.csv)** baixa uma linha por turma/prova com proteção contra fórmula. Os dois levam **só os números da turma, sem nome de aluno**. Folha sem nota nunca vira zero. Núcleo de leitura intocado.
+
 ## v6.15.0 - 2026-12-28
 
 - **Modo prova rápida** no topo do app: nome da prova (opcional), nº de questões (prontos 5/10/15/20/30 ou livre de 1 a 90), nota máxima (padrão 10) e **gabarito colado** em qualquer formato (`ABCDE`, `A B C`, `1-A 2-B`...; `*` = anulada). O contador ao vivo mostra "X de N respostas" e avisa se faltar, sobrar ou houver letra inválida (F–Z nunca some em silêncio).

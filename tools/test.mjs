@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.15.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.15.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.16.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.16.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -538,6 +538,53 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      !parseQuickExam('ABCDE', 0).ok && !parseQuickExam('ABCDE', 91).ok &&
      !parseQuickExam('ABCDE', 'x').ok && !parseQuickExam('ABCDE', '').ok &&
      !parseQuickExam('ABCDE', 2.5).ok && parseQuickExam('ABCDE', 5).count === 5);
+}
+
+// ---------- relatório p/ coordenação (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  const fmtStub = "const fmt = (n, d = 1) => (Number.isFinite(+n) ? Number(n).toFixed(d).replace('.', ',') : '—');\n";
+  vm.runInContext(fmtStub + [extract(index, 'reportFooter'), extract(index, 'buildCoordinationReport'),
+                   extract(index, 'coordinationText'), extract(index, 'coordinationCSV')].join('\n') +
+    '\nglobalThis.__coord = { buildCoordinationReport, coordinationText, coordinationCSV };', ctx);
+  const { buildCoordinationReport, coordinationText, coordinationCSV } = ctx.__coord;
+  const got = buildCoordinationReport([
+    { name: 'Ana', className: '9º A', examName: 'Prova 1', grade: 8 },
+    { name: 'Beto', className: '9º A', examName: 'Prova 1', grade: 6 },
+    { name: 'Cida', className: '9º A', examName: 'Prova 1', grade: 10, reviewPending: true },
+    { name: 'Davi', className: '9º B', examName: 'Prova 1', grade: 4 },
+    { name: 'Eva', className: '9º B', examName: 'Prova 1', grade: 6 },
+    { name: 'Fafa', className: '9º B', examName: 'Prova 1', grade: null },
+    { name: 'Guto', className: '=cmd', examName: 'Prova 1', grade: 9 },
+    { name: 'Hebe', className: '', examName: '', grade: '' },
+    null
+  ], 7);
+  const a = got.groups[1], b = got.groups[2];
+  ok('coordenação agrupa por turma/prova, ordena por média e sem nota fora da média',
+     got.groups.map(g => g.className).join(',') === '=cmd,9º A,9º B,' &&
+     a.count === 3 && a.avg === 8 && a.median === 8 && a.max === 10 && a.min === 6 &&
+     a.above === 2 && a.below === 1 && a.pctAbove === 67 && a.pending === 1 &&
+     b.count === 2 && b.avg === 5 && b.median === 5 && b.noGrade === 1 &&
+     got.total === 6 && got.totalNoGrade === 2 && got.totalPending === 1 &&
+     Math.abs(got.overallAvg - 43 / 6) < 1e-9 && got.overallAbove === 3 && got.overallPct === 50,
+     JSON.stringify(got.groups));
+  const txt = coordinationText(got, { version: '6.16.0', date: '28/12/2026' });
+  ok('coordenação texto sem nome de aluno, com geral e revisão',
+     txt.includes('*🏫 Relatório para a coordenação*') &&
+     txt.includes('• *9º A · Prova 1* — 3 aluno(s) · média *8,0*') &&
+     txt.includes('Acima do corte: 2/3 (67%)') && txt.includes('*Geral:* média 7,2') &&
+     txt.includes('aguardando revisão') && txt.includes('Sem turma') &&
+     !txt.includes('Ana') && !txt.includes('Cida'), txt);
+  const csv = coordinationCSV(got);
+  ok('coordenação CSV uma linha por turma, vírgula decimal e anti-fórmula',
+     csv.split('\n')[0].startsWith('Turma;Prova;Alunos;Média;Mediana') &&
+     csv.includes('"9º A";"Prova 1";"3";"8,00";"8,00";"10,00";"6,00";"2";"67";"1";"1";"0"') &&
+     csv.includes('"\'=cmd"'), csv);
+  ok('coordenação vazia não inventa média e corte inválido volta a 7',
+     buildCoordinationReport([], 7).total === 0 &&
+     buildCoordinationReport(null, 'x').cutoff === 7 &&
+     coordinationText(buildCoordinationReport([], 7), {}).includes('Nenhuma folha salva') &&
+     coordinationCSV(buildCoordinationReport([], 7)).split('\n').length === 1);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
