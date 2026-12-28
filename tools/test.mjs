@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.3.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.3.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.5.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.5.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -186,6 +186,106 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const txt = Buffer.from(bytes).toString('utf8');
   ok('xlsx é ZIP válido com abas e número de verdade', head === 'PK' && txt.includes('xl/worksheets/sheet1.xml') && txt.includes('<v>7.5</v>') && txt.includes('Ana &lt;b&gt;'));
   ok('xlsx neutraliza fórmula em nome', txt.includes("'=PERIGO") && !txt.includes('<t xml:space="preserve">=PERIGO'));
+}
+
+
+// ---------- ranking + resultado do aluno compartilhável ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(`
+    const fmt = (n, d = 1) => (Number.isFinite(+n) ? Number(n).toFixed(d).replace('.', ',') : '—');
+    ${extract(index, 'reportFooter')}
+    ${extract(index, 'buildRanking')}
+    ${extract(index, 'studentReportText')}
+    ${extract(index, 'rankingText')}
+    globalThis.__api = { buildRanking, studentReportText, rankingText };
+  `, ctx);
+  const { buildRanking, studentReportText, rankingText } = ctx.__api;
+  const ranked = buildRanking([
+    { name: 'Caio', grade: 7, total: 14, ofTotal: 20 },
+    { name: 'Ana', grade: 9, total: 18, ofTotal: 20 },
+    { name: 'Bia', grade: 9, total: 18, ofTotal: 20 },
+    { name: 'Davi', grade: 9, total: 17, ofTotal: 20 }
+  ]);
+  ok('ranking ordena e empate divide posição (1,1,3,4)',
+     ranked.map(x => x.rec.name + ':' + x.pos).join(' ') === 'Ana:1 Bia:1 Davi:3 Caio:4',
+     ranked.map(x => x.rec.name + ':' + x.pos).join(' '));
+  const txtRank = rankingText(ranked, { title: '9º A · Simulado', avg: 8.5, version: '6.4.0', date: '28/12/2026' });
+  ok('texto do ranking pronto p/ WhatsApp',
+     txtRank.includes('🥇 1º Ana') && txtRank.includes('nota *9,0* (18/20)') && txtRank.includes('Média da turma: 8,5') && txtRank.includes('Kuarahy OMR v6.4.0'),
+     txtRank);
+  // Dia 1 com 5 questões: Q1 certa, Q2 errada, Q3 branco, Q4 dupla, Q5 anulada. Dia 2 não corrigido.
+  const rec = {
+    name: 'Ana Souza', className: '9º A', examName: 'Simulado', grade: 6, total: 2, ofTotal: 5,
+    days: [{ activeCount: 5, hits: 2, grade: 6 }, null],
+    answers: 'AB-XC' + '-'.repeat(175),
+    key: 'AACD*' + 'A'.repeat(175)
+  };
+  rec.key = 'AACD*' + 'A'.repeat(175); // Q1 A=A certa, Q2 B≠A, Q3 branco gab C, Q4 dupla gab D, Q5 anulada
+  const txt = studentReportText(rec, { areas: [{ name: 'Matemática', h: 2, n: 5 }], version: '6.4.0', date: '28/12/2026' });
+  ok('resultado do aluno: nota, áreas e erradas marcada×gabarito',
+     txt.includes('*Resultado — Ana Souza*') && txt.includes('Nota: *6,0* · 2/5 acertos') &&
+     txt.includes('Matemática 2/5 (40%)') && txt.includes('Q2 marcou B, gabarito A') && !txt.includes('Q5 marcou'),
+     txt);
+  ok('resultado do aluno: dia não corrigido nunca vira zero; branco/dupla/anulada separados',
+     txt.includes('Dia 2: não corrigido') && !txt.includes('Dia 2: 0') &&
+     txt.includes('Em branco: Q3') && txt.includes('Dupla marcação: Q4') && txt.includes('Anuladas (contam como acerto): Q5'),
+     txt);
+}
+
+
+// ---------- cópias de segurança locais (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(`
+    ${extract(index, 'snapshotMeta')}
+    ${extract(index, 'pruneSnapshots')}
+    ${extract(index, 'shouldAutoSnapshot')}
+    ${extract(index, 'snapshotPreviewText')}
+    globalThis.__api = { snapshotMeta, pruneSnapshots, shouldAutoSnapshot, snapshotPreviewText };
+  `, ctx);
+  const { snapshotMeta, pruneSnapshots, shouldAutoSnapshot, snapshotPreviewText } = ctx.__api;
+  const meta = snapshotMeta({
+    records: [{ name: 'Ana' }, { name: 'Bia' }, { name: 'Caio' }],
+    classes: [{ name: '9º A' }, { name: '9º B' }],
+    className: '9º A', examName: 'Simulado', keyDefined: [true, false]
+  }, 1700000000000, 'manual');
+  ok('snapshotMeta conta alunos/turmas e guarda contexto',
+     meta.records === 3 && meta.classes === 2 && meta.className === '9º A' && meta.examName === 'Simulado' &&
+     meta.keyDefined[0] === true && meta.keyDefined[1] === false && meta.createdAt === 1700000000000 &&
+     meta.reason === 'manual' && !!meta.id && meta.bytes > 0,
+     JSON.stringify(meta));
+  const empty = snapshotMeta({}, 1700000000000, 'automática');
+  ok('snapshotMeta de estado vazio não inventa dados',
+     empty.records === 0 && empty.classes === 0 && empty.className === '' && empty.examName === '' &&
+     empty.keyDefined[0] === false && empty.keyDefined[1] === false,
+     JSON.stringify(empty));
+  const list = [1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 's' + i, createdAt: i * 1000 }));
+  const pruned = pruneSnapshots(list.slice().reverse(), 5);
+  ok('pruneSnapshots mantém 5 e remove as mais antigas',
+     pruned.keep.length === 5 && pruned.remove.length === 2 &&
+     pruned.keep[0].id === 's7' && pruned.remove.map(x => x.id).join(',') === 's2,s1',
+     JSON.stringify([pruned.keep.map(x => x.id), pruned.remove.map(x => x.id)]));
+  ok('pruneSnapshots nunca remove a mais recente',
+     pruneSnapshots(list, 0).keep.length === 1 && pruneSnapshots(list, 0).keep[0].id === 's7' &&
+     pruneSnapshots([], 5).keep.length === 0 && pruneSnapshots([], 5).remove.length === 0);
+  const MIN = 60 * 1000, t0 = 1700000000000;
+  ok('shouldAutoSnapshot respeita 15 min e hasData',
+     shouldAutoSnapshot(0, t0, true) === true &&
+     shouldAutoSnapshot(t0, t0 + 14 * MIN, true) === false &&
+     shouldAutoSnapshot(t0, t0 + 15 * MIN, true) === true &&
+     shouldAutoSnapshot(0, t0, false) === false &&
+     shouldAutoSnapshot(t0, t0 + 60 * MIN, 0) === false);
+  const preview = snapshotPreviewText(
+    { createdAt: t0, reason: 'automática', records: 12, classes: 2, className: '', examName: '', keyDefined: [true, false] },
+    { records: 15, classes: 2, className: '9º A', examName: 'Simulado', keyDefined: [true, true] });
+  ok('snapshotPreviewText compara cópia × agora e marca vazio como não definida',
+     preview.includes('Cópia de ') && preview.includes('(automática)') &&
+     preview.includes('Alunos: 12 na cópia · 15 agora') &&
+     preview.includes('Turma: não definida na cópia · 9º A agora') &&
+     preview.includes('Prova: não definida na cópia · Simulado agora') &&
+     preview.includes('Gabarito Dia 2: não definido na cópia · definido agora'),
+     preview);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

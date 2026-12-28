@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v6.5.0 - 2026-12-28
+
+- Cópias de segurança automáticas neste aparelho, em Notas & Análise: ficam as últimas 5 versões dos dados, guardadas só no aparelho (IndexedDB, sem nuvem nem servidor) — automática a cada ~15 min de uso com dados, ou na hora com **Guardar cópia agora**.
+- Restaurar com prévia: antes de aplicar, compara a cópia com os dados de agora (alunos, turmas, turma/prova e gabarito) e guarda uma cópia dos dados atuais; dá para mesclar os alunos ou substituir tudo. Cada cópia também pode ser baixada como .json ou excluída.
+- Exportar tudo (.json) continua sendo a cópia fora do aparelho. Núcleo de leitura intocado.
+
+## v6.4.0 - 2026-12-28
+
+- Ranking da turma na aba Notas & Análise: ordenado por nota média, empate divide a mesma posição (1º, 1º, 3º), medalha nos três primeiros, respeita o filtro de turma e mostra os 10 primeiros na tela.
+- Enviar/copiar ranking completo em texto pronto para WhatsApp (posição, nome, nota, acertos, média da turma; folha em revisão sinalizada).
+- Resultado do aluno compartilhável: no detalhe de cada aluno, **Enviar resultado** (compartilhar do aparelho) ou **Copiar resultado** gera texto com nota, acertos, Dia 1/Dia 2 (dia sem correção aparece como "não corrigido", nunca zero), áreas, questões erradas (marcada × gabarito), em branco, dupla marcação e anuladas. Espelho em PDF continua ao lado.
+- Copiar com reserva para navegadores sem área de transferência moderna; cancelar o compartilhar não copia por cima.
+- Núcleo de leitura intocado.
+
 ## v6.3.0 - 2026-12-28
 
 - Exportação Excel (.xlsx) profissional, gerada 100% no aparelho (sem biblioteca nem servidor): abas Notas, Respostas (Q1–Q180), Análise de itens (P, D, r_pbis, distratores, alertas) e Resumo, com números de verdade (ordenáveis/filtráveis), cabeçalho destacado, primeira linha congelada e filtro automático. Botão principal na aba Notas & Análise; CSV continua disponível.
