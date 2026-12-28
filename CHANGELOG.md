@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.23.0 - 2026-12-28
+
+- **🧭 Plano de retomada** em Notas: as **10 questões que mais merecem retomada em aula**, da maior para a menor **% de erro entre quem marcou uma alternativa (A–E)**, respeitando o filtro de turma. Cada linha mostra questão, dia, % de erro (erradas/marcadas), gabarito, a **alternativa errada mais marcada** (a confusão mais comum da turma), brancos/duplas quando houver e a **habilidade/tema** cadastrada para a questão.
+- Critério explicado na tela: **branco e dupla não contam como erro de conteúdo** (aparecem à parte), **questão anulada fica fora**, e só entra questão com pelo menos **3 respostas marcadas** (ou todas as folhas em que estava ativa, se forem menos de 3) e com algum erro. Empate na %: mais erros primeiro, depois a questão menor. Com menos de 5 folhas, o aviso de **amostra pequena** aparece.
+- Botões de enviar/copiar geram texto pronto para WhatsApp com **só questões e temas, sem nome de aluno**; sem folha salva ou sem questão errada, o app avisa e não envia nada. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.22.0 - 2026-12-28
 
 - **📈 Evolução da turma entre provas** em Notas: compara as médias de cada prova da mesma turma na ordem em que foram corrigidas (barra, média, variação ▲/▼ vs prova anterior, % acima da nota de corte da recuperação) e mostra a tabela aluno × prova com a tendência de cada um (▲ subiu, ● estável, ▼ caiu; limiar de 0,5 entre a primeira e a última prova).

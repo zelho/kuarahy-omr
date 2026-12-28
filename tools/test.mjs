@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.22.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.22.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.23.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.23.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 11);
+     (hist.match(/<details class="tool-card">/g) || []).length === 12);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -833,6 +833,72 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('evolução ligada na aba Notas (accordion, render e botões)',
      index.includes('id="evolutionList"') && index.includes('renderEvolution();') &&
      index.includes('data-act="shareEvolution"') && index.includes('shareEvolution:'));
+}
+
+// ---------- plano de retomada (v6.23.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'buildRetakePlan'), extract(index, 'retakePlanText')].join('\n') +
+    '\nglobalThis.__ret = { buildRetakePlan, retakePlanText };', ctx);
+  const { buildRetakePlan, retakePlanText } = ctx.__ret;
+  const mkRec = (name, className, cols, keyCols, opts = {}) => {
+    const answers = new Array(180).fill('-'), key = new Array(180).fill('A');
+    for (const [q, a] of Object.entries(cols)) answers[+q - 1] = a;
+    for (const [q, k] of Object.entries(keyCols)) key[+q - 1] = k;
+    const act = opts.active || [6, 0];
+    return { name, className, examName: 'Prova 1', answers: answers.join(''), key: key.join(''),
+      reviewPending: !!opts.pending,
+      days: [0, 1].map(di => ({ activeCount: act[di], key: key.slice(di * 90, di * 90 + 90).join(''),
+        grade: 5, hits: 0 })) };
+  };
+  const keyCols = { 1: 'A', 2: 'A', 3: 'B', 4: 'B', 5: 'A', 6: 'A' };
+  const rows = ['CBAAAB', 'CBAAAA', 'CBBAA-', 'BA-AA-', 'A--BA-', 'A--BA-'];
+  const recs = rows.map((r, i) => mkRec(['Zuleica', 'Marcondes', 'Palmira', 'Baltazar', 'Creuza', 'Epitácio'][i],
+    '9A', Object.fromEntries([...r].map((a, j) => [j + 1, a])), keyCols));
+  const got = buildRetakePlan(recs, { skills: [{ name: 'Astronomia', qs: [2] }, { name: 'Funções', qs: [1, 4] }] });
+  ok('retomada: ordena por % de erro, desempata por mais erros e depois menor questão; sem erro e com poucas respostas fica fora',
+     got.items.map(x => x.q).join(',') === '2,1,4,3' && got.total === 4 &&
+     got.items[0].errPct === 75 && got.items[1].errPct === 67 && got.items[1].wrong === 4 &&
+     got.items[3].wrong === 2 && got.sheets === 6 && !got.smallSample &&
+     buildRetakePlan(recs, { limit: 2 }).items.length === 2 &&
+     buildRetakePlan(recs, { limit: 2 }).total === 4,
+     JSON.stringify(got.items));
+  const key2 = { 1: '*', 2: 'A', 3: 'A' };
+  const recs2 = [['B', 'B', 'B'], ['B', 'B', '-'], ['B', 'A', 'X'], ['B', '-', '-'], ['B', 'X', 'X']]
+    .map((r, i) => mkRec('Aluno ' + i, '9A', { 1: r[0], 2: r[1], 3: r[2] }, key2, { active: [3, 0] }));
+  const got2 = buildRetakePlan(recs2, {});
+  ok('retomada: anulada fora; branco/dupla contam à parte, fora da % de erro',
+     got2.items.length === 1 && got2.items[0].q === 2 && got2.items[0].answered === 3 &&
+     got2.items[0].wrong === 2 && got2.items[0].errPct === 67 &&
+     got2.items[0].blank === 1 && got2.items[0].double === 1 && got2.sheets === 5,
+     JSON.stringify(got2.items));
+  const txt = retakePlanText(got, { title: '9A · Prova 1', version: '6.23.0', date: '28/12/2026' });
+  ok('retomada: distrator mais marcado e habilidade na linha; texto sem nome de aluno, com data e versão',
+     got.items[1].topWrong.letter === 'C' && got.items[1].topWrong.count === 3 &&
+     got.items[2].topWrong.letter === 'A' && got.items[2].topWrong.count === 4 &&
+     got.items[1].skills.join() === 'Funções' && txt.includes('*Q2* (Dia 1)') &&
+     txt.includes('75% de erro* (3/4)') && txt.includes('errada mais marcada: B (3)') &&
+     txt.includes('🎯 Astronomia') && txt.includes('28/12/2026') && txt.includes('v6.23.0') &&
+     !txt.includes('Zuleica') && !txt.includes('Marcondes') && !txt.includes('Epitácio'), txt);
+  const day2 = (name, className, a, pending) =>
+    mkRec(name, className, { 91: a }, { 91: 'C' }, { active: [0, 5], pending });
+  const mixed = [day2('Zuleica', '9A', 'D', true), day2('Marcondes', '9A', 'D'),
+                 day2('Palmira', '9B', 'C'), day2('Baltazar', '9B', 'C'), day2('Creuza', '9B', 'C')];
+  const onlyA = buildRetakePlan(mixed, { className: '9A' });
+  const txtA = retakePlanText(onlyA, { version: '6.23.0', date: '28/12/2026' });
+  ok('retomada: filtro de turma, Dia 2, turma pequena entra com todas as folhas e avisa amostra/revisão',
+     onlyA.items.length === 1 && onlyA.items[0].q === 91 && onlyA.items[0].day === 2 &&
+     onlyA.items[0].errPct === 100 && onlyA.items[0].topWrong.letter === 'D' &&
+     onlyA.sheets === 2 && onlyA.smallSample && onlyA.pending === 1 &&
+     buildRetakePlan(mixed, { className: '9B' }).items.length === 0 &&
+     buildRetakePlan(mixed, {}).items[0].errPct === 40 &&
+     txtA.includes('Amostra pequena (2 folha(s))') && txtA.includes('aguardando revisão') &&
+     buildRetakePlan([], {}).sheets === 0 && buildRetakePlan(null, null).items.length === 0,
+     JSON.stringify(onlyA));
+  ok('retomada ligada na aba Notas (accordion, render e botões)',
+     index.includes('id="retakeList"') && index.includes('renderRetakePlan();') &&
+     index.includes('data-act="shareRetake"') && index.includes('data-act="copyRetake"') &&
+     index.includes('shareRetake:') && index.includes('copyRetake:'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
