@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.9.0 - 2026-12-28
+
+- **Habilidades / temas por questão** (opcional, aba Gabarito): cadastre uma por linha no formato `Nome: 1, 3, 5-8` (aceita código BNCC no nome, lista e faixa, numeração global 1–180). Em Notas & Análise, **Desempenho por habilidade/tema** ordena da mais fraca para a mais forte (acerto médio ponderado, questão mais difícil, selo revisar/atenção/ok); a habilidade também aparece no cartão de cada questão da análise.
+- A habilidade sai no Excel (coluna na Análise de itens + aba **Habilidades** quando cadastrada) e nos CSV. Questão anulada não entra na média da habilidade; linha inválida é ignorada, nunca inventada. Salvo no aparelho e no backup, como as áreas.
+- Núcleo de leitura intocado.
+
 ## v6.8.0 - 2026-12-28
 
 - **Alerta de gabarito suspeito** na Análise psicométrica: quando os melhores alunos (27% superiores) marcam outra alternativa mais que o gabarito (pelo menos 40% deles, grupo com 4+ alunos), a questão ganha alerta crítico "Possível gabarito errado — confira antes de lançar as notas" e um aviso no topo da análise lista as questões suspeitas (ou confirma que nenhuma foi encontrada). O alerta também sai no Excel/CSV da análise. Questão anulada nunca é suspeita.

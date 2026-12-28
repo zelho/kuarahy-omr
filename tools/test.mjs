@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.8.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.8.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.9.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.9.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -329,12 +329,12 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('recuperação lista abaixo do corte, menor primeiro, sem nota fora',
      got.below.map(r => r.name).join(',') === 'Davi,Beto' && got.total === 4 && got.pending === 1,
      JSON.stringify(got.below.map(r => r.name)));
-  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.8.0', date: '28/12/2026' });
+  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.9.0', date: '28/12/2026' });
   ok('recuperação texto WhatsApp com corte, revisão e rodapé',
      txt.includes('*📚 Recuperação / segunda chamada — 9º ano · Simulado*') &&
      txt.includes('Nota abaixo de 7,0 · 2 de 4') &&
      txt.includes('1. Davi (9º B) — nota *3,5* (10/45)') &&
-     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.8.0 · 28/12/2026_'), txt);
+     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.9.0 · 28/12/2026_'), txt);
   ok('recuperação corte inválido volta a 7 e ninguém abaixo celebra',
      ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 'x').cutoff === 7 &&
      ctx.__rec.recoveryText(ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 7), {})
@@ -359,6 +359,34 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      f({ A: 0, B: 9, C: 1, D: 0, E: 0 }, '*', 10) === null &&
      f({ A: 2, B: 3, C: 3, D: 2, E: 0 }, 'A', 10) === null &&
      f(null, 'A', 10) === null);
+}
+
+// ---------- habilidades/temas por questão (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'parseSkills'), extract(index, 'skillsForQuestion'),
+                   extract(index, 'summarizeSkills')].join('\n') +
+    '\nglobalThis.__sk = { parseSkills, skillsForQuestion, summarizeSkills };', ctx);
+  const { parseSkills, skillsForQuestion, summarizeSkills } = ctx.__sk;
+  const sk = parseSkills('EF09CI15 · Astronomia: 1, 3, 5-8\nFunções: 140-136, 136; 999, 0, abc\nlinha sem dois pontos\nVazia: \n: 1,2', 180);
+  ok('habilidades: lista, faixa, dedupe, ordena e ignora inválido',
+     sk.length === 2 && sk[0].name === 'EF09CI15 · Astronomia' &&
+     sk[0].qs.join(',') === '1,3,5,6,7,8' && sk[1].qs.join(',') === '136,137,138,139,140',
+     JSON.stringify(sk));
+  ok('habilidades: questão pode ter mais de uma e texto vazio não inventa',
+     skillsForQuestion(parseSkills('A: 1-3\nB: 3, 4', 180), 3).join(',') === 'A,B' &&
+     skillsForQuestion(sk, 42).length === 0 && parseSkills('', 180).length === 0 &&
+     parseSkills(null, 180).length === 0);
+  const qa = [
+    { q: 1, key: 'A', P: 80, n: 10 }, { q: 3, key: 'B', P: 40, n: 10 },
+    { q: 5, key: '*', P: 100, n: 10 }, { q: 136, key: 'C', P: 90, n: 20 }
+  ];
+  const sum = summarizeSkills(parseSkills('Astronomia: 1, 3, 5\nFunções: 136\nSem dados: 50', 180), qa);
+  ok('habilidades: média ponderada sem anulada, mais fraca primeiro, sem dados por último',
+     sum[0].name === 'Astronomia' && sum[0].avgP === 60 && sum[0].measured === 2 &&
+     sum[0].hardestQ === 3 && sum[1].name === 'Funções' && sum[1].avgP === 90 &&
+     sum[2].avgP === null && sum[2].hardestQ === null,
+     JSON.stringify(sum));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
