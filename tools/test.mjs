@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.25.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.25.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.26.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.26.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -838,7 +838,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
 // ---------- plano de retomada (v6.23.0) ----------
 {
   const ctx = vm.createContext({ console });
-  vm.runInContext([extract(index, 'buildRetakePlan'), extract(index, 'retakePlanText')].join('\n') +
+  vm.runInContext([extract(index, 'retakeItemsFor'), extract(index, 'buildRetakePlan'), extract(index, 'retakePlanText')].join('\n') +
     '\nglobalThis.__ret = { buildRetakePlan, retakePlanText };', ctx);
   const { buildRetakePlan, retakePlanText } = ctx.__ret;
   const mkRec = (name, className, cols, keyCols, opts = {}) => {
@@ -891,7 +891,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      onlyA.items[0].errPct === 100 && onlyA.items[0].topWrong.letter === 'D' &&
      onlyA.sheets === 2 && onlyA.smallSample && onlyA.pending === 1 &&
      buildRetakePlan(mixed, { className: '9B' }).items.length === 0 &&
-     buildRetakePlan(mixed, {}).items[0].errPct === 40 &&
+     buildRetakePlan(mixed, {}).groups.length === 2 && buildRetakePlan(mixed, {}).groups[0].items[0].errPct === 100 &&
      txtA.includes('Amostra pequena (2 folha(s))') && txtA.includes('aguardando revisão') &&
      buildRetakePlan([], {}).sheets === 0 && buildRetakePlan(null, null).items.length === 0,
      JSON.stringify(onlyA));
@@ -954,7 +954,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   // escalas diferentes: média ponderada pelas questões ativas
   const weighted = [mk('Aluno F', '9A', 'BAAAAABBBB', { grade1: 5,
     day2: { activeCount: 30, maxGrade: 100, grade: 80, hits: 24,
-            answers: ''.padEnd(90, '-'), key: 'A'.repeat(90) } })];
+            answers: 'A'.repeat(24).padEnd(90, 'B'), key: 'A'.repeat(90) } })];
   const gotW = buildAnnulSimulation(weighted, { day: 1, question: 1, activeLimit: 10, cutoff: 7 });
   ok('anulação: escalas diferentes ponderam pelas questões ativas, como no app',
      Math.abs(gotW.avgNow - 61.25) < 1e-9 && Math.abs(gotW.avgSim - 61.5) < 1e-9,
@@ -997,7 +997,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('copyAnnulSim:') && index.includes('refreshAnnulSim();'));
 }
 
-// ---------- quantos acertos faltam para o corte (v6.25.0) ----------
+// ---------- quantos acertos faltam para o corte (v6.26.0) ----------
 {
   const ctx = vm.createContext({ console });
   vm.runInContext([extract(index, 'reportFooter'), extract(index, 'buildMissingHits'),
@@ -1054,16 +1054,58 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('faltam: folha sem gabarito válido não é estimada; corte inválido usa 7',
      gotB.cutoff === 7 && gotB.semDetalhe === 1 && gotB.rows.length === 0,
      JSON.stringify(gotB));
-  const txt = missingHitsText(got, { title: '9A · Prova 1', version: '6.25.0', date: '28/12/2026' });
+  const txt = missingHitsText(got, { title: '9A · Prova 1', version: '6.26.0', date: '28/12/2026' });
   ok('faltam: texto de envio com faltam/nota resultante/revisão e aviso de referência',
      txt.includes('*🎯 Quantos acertos faltam para o corte — 9A · Prova 1*') &&
      txt.includes('1. Perto (9A) — nota *6,00* · faltam *1 acerto* → 7,00') &&
      txt.includes('faltam *4 acertos*') && txt.includes('⚠️ revisão') &&
-     txt.includes('nada foi alterado') && txt.includes('v6.25.0'), txt);
+     txt.includes('nada foi alterado') && txt.includes('v6.26.0'), txt);
   ok('faltam ligado na aba Notas (accordion, lista, render e botões)',
      index.includes('id="missingList"') && index.includes('data-act="shareMissing"') &&
      index.includes('data-act="copyMissing"') && index.includes('shareMissing:') &&
      index.includes('copyMissing:') && index.includes('renderMissingHits();'));
+}
+
+
+// ---------- estabilização v6.26.0 ----------
+{
+  const acts = new Set([...index.matchAll(/data-act="([\w-]+)"/g)].map(m => m[1]));
+  const block = index.slice(index.indexOf('const ACTIONS = {'), index.indexOf('\n};', index.indexOf('const ACTIONS = {')));
+  const wired = new Set([...block.matchAll(/^\s{2}(\w+)[:,]/gm)].map(m => m[1]));
+  ok('auditoria: todo botão data-act tem ação ligada', [...acts].every(a => wired.has(a)),
+     [...acts].filter(a => !wired.has(a)).join(','));
+  const ids = [...index.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(m => m[1]);
+  const refs = [...index.matchAll(/\$\('([\w-]+)'\)/g)].map(m => m[1]);
+  ok('auditoria: sem id duplicado e toda referência $() existe (ou nasce dinâmica)',
+     new Set(ids).size === ids.length &&
+     refs.every(r => ids.includes(r) || ['btnBatchReview', 'sheetQr'].includes(r)),
+     refs.filter(r => !ids.includes(r)).join(','));
+  ok('folha antiga e com nome usam a geometria exata do modelo próprio',
+     !index.includes('sheetColsHtml') &&
+     (index.match(/buildOwnSheetHtml\(\{ layout: 'conforto'/g) || []).length >= 2);
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'buildEvolution'), extract(index, 'retakeItemsFor'),
+    extract(index, 'buildRetakePlan'), extract(index, 'retakePlanText')].join('\n') +
+    '\nglobalThis.__stab = { buildEvolution, buildRetakePlan, retakePlanText };', ctx);
+  const { buildEvolution, buildRetakePlan, retakePlanText } = ctx.__stab;
+  const evo = buildEvolution([
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 8, savedAt: '2026-02-10T12:00:00Z' },
+    { name: 'Bruno', className: '9A', examName: 'P1', grade: null, savedAt: '2026-02-10T12:00:00Z' },
+    { name: 'Caio', className: '9A', examName: 'P1', grade: '', savedAt: '2026-02-10T12:00:00Z' },
+  ], 70);
+  ok('estabilização: nota ausente não vira zero na evolução; corte acima de 10 é aceito',
+     evo.classes[0].exams[0].count === 1 && evo.classes[0].exams[0].avg === 8 && evo.cutoff === 70,
+     JSON.stringify(evo));
+  const mk = (examName, a, k, day) => ({ name: 'Aluno ' + a + examName, className: '9A', examName,
+    answers: (a + '-'.repeat(179)).slice(0, 180), savedAt: `2026-0${day}-10T12:00:00Z`,
+    days: [{ activeCount: 1, key: k.padEnd(90, 'A'), answers: a.padEnd(90, '-') }, null] });
+  const plan = buildRetakePlan([mk('P1', 'B', 'A', 2), mk('P1', 'B', 'A', 2), mk('P1', 'B', 'A', 2),
+                                mk('P2', 'A', 'B', 3), mk('P2', 'A', 'B', 3), mk('P2', 'A', 'B', 3)], {});
+  const planTxt = retakePlanText(plan, { version: '6.26.0', date: '28/12/2026' });
+  ok('estabilização: plano de retomada separa provas com gabaritos diferentes',
+     plan.groups.length === 2 && plan.groups[0].examName === 'P2' && plan.groups[0].items[0].key === 'B' &&
+     plan.groups[1].items[0].key === 'A' && planTxt.includes('9A · P2') && planTxt.includes('9A · P1'),
+     JSON.stringify(plan.groups.map(g => [g.examName, g.items[0] && g.items[0].key])));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

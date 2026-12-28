@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v6.26.0 - 2026-12-28
+
+- **Estabilização** (pedido do professor: testar recursos, folhas impressas e funções antes de continuar a maratona). Auditoria estrutural nova nos testes: todo botão `data-act` tem ação ligada, sem ID duplicado e toda referência de elemento existe.
+- **Folha imprimível e folhas com nome agora usam a geometria exata do modelo próprio**: a grade antiga de bolhas coladas não seguia as posições que o leitor espera e tendia a alinhar/ler mal, principalmente em prova curta; o QR também sai no tamanho certo (20mm) em vez de empurrar a grade. Botões e QR continuam os mesmos.
+- **Plano de retomada separa por turma+prova**: antes misturava provas com gabaritos diferentes na mesma % de erro e exibia o gabarito da primeira folha. Agora cada prova tem seu bloco, da mais recente para a mais antiga, na tela e no texto.
+- **Nota ausente não vira zero**: evolução e importação de backup ignoram registro sem nota em vez de contar 0 na média.
+- **Simulação de anulação recalcula os dois dias** a partir das respostas+gabarito da folha, sem misturar nota gravada de critério antigo.
+- **Nota de corte acompanha a escala**: se a nota máxima da prova não é 10, o corte pode ir até a escala em uso em recuperação/evolução/simulação/acertos.
+- Cabeçalho da folha própria trunca nome/turma/prova longos com reticências em vez de invadir as letras A–E. Núcleo de leitura intocado.
+
 ## v6.25.0 - 2026-12-28
 
 - **🎯 Quantos acertos faltam para o corte** em Notas: para cada aluno abaixo da **nota de corte da recuperação**, quantos **acertos a mais** (erro/branco/dupla virando acerto nos dias já corrigidos) seriam necessários para atingir o corte — do mais perto para o mais longe, com resumo de quantos estão a 1, 2 ou 3 acertos e a nota que resultaria. Respeita o **filtro de turma**.
