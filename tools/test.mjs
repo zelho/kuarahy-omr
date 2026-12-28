@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.9.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.9.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.10.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.10.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -329,12 +329,12 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('recuperação lista abaixo do corte, menor primeiro, sem nota fora',
      got.below.map(r => r.name).join(',') === 'Davi,Beto' && got.total === 4 && got.pending === 1,
      JSON.stringify(got.below.map(r => r.name)));
-  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.9.0', date: '28/12/2026' });
+  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.10.0', date: '28/12/2026' });
   ok('recuperação texto WhatsApp com corte, revisão e rodapé',
      txt.includes('*📚 Recuperação / segunda chamada — 9º ano · Simulado*') &&
      txt.includes('Nota abaixo de 7,0 · 2 de 4') &&
      txt.includes('1. Davi (9º B) — nota *3,5* (10/45)') &&
-     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.9.0 · 28/12/2026_'), txt);
+     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.10.0 · 28/12/2026_'), txt);
   ok('recuperação corte inválido volta a 7 e ninguém abaixo celebra',
      ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 'x').cutoff === 7 &&
      ctx.__rec.recoveryText(ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 7), {})
@@ -387,6 +387,34 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      sum[0].hardestQ === 3 && sum[1].name === 'Funções' && sum[1].avgP === 90 &&
      sum[2].avgP === null && sum[2].hardestQ === null,
      JSON.stringify(sum));
+}
+
+// ---------- prova B embaralhada (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'parseOrderMap'), extract(index, 'shuffledKeyFromOrder'),
+                   extract(index, 'remapAnswersToOriginal')].join('\n') +
+    '\nglobalThis.__ab = { parseOrderMap, shuffledKeyFromOrder, remapAnswersToOriginal };', ctx);
+  const { parseOrderMap, shuffledKeyFromOrder, remapAnswersToOriginal } = ctx.__ab;
+  const good = parseOrderMap('3, 1, 2 5;4', 5);
+  ok('prova B: ordem válida com separadores variados',
+     good.ok && good.map.join(',') === '3,1,2,5,4', JSON.stringify(good));
+  ok('prova B: ordem inválida é recusada apontando a questão',
+     !parseOrderMap('3,1,2,5', 5).ok && /Q4/.test(parseOrderMap('3,1,2,5', 5).error) &&
+     !parseOrderMap('3,1,2,5,5', 5).ok && /duas vezes/.test(parseOrderMap('3,1,2,5,5', 5).error) &&
+     !parseOrderMap('3,1,2,5,9', 5).ok && !parseOrderMap('3,1,2,5,x', 5).ok &&
+     !parseOrderMap('', 5).ok && !parseOrderMap(null, 5).ok);
+  // gabarito A = ABC*E; B na ordem 3,1,2,5,4 -> C A B E *
+  ok('prova B: gabarito gerado segue a ordem, anulada viaja com a questão',
+     shuffledKeyFromOrder('ABC*E', good.map) === 'CABE*' &&
+     shuffledKeyFromOrder('ABCDE', [1, 2, 3, 4, 5]) === 'ABCDE');
+  // aluno B marcou C A B E X (posições B) -> original: Q1=A Q2=B Q3=C Q4=X Q5=E
+  const remapped = remapAnswersToOriginal('CABEX' + '-'.repeat(85), good.map);
+  const hitsB = [...'CABEX'].filter((a, i) => 'CABE*'[i] === '*' || a === 'CABE*'[i]).length;
+  const hitsOrig = [...remapped.slice(0, 5)].filter((a, i) => 'ABC*E'[i] === '*' || a === 'ABC*E'[i]).length;
+  ok('prova B: respostas remapeadas p/ numeração original, acertos iguais',
+     remapped.slice(0, 5) === 'ABCXE' && remapped.length === 90 && hitsB === hitsOrig && hitsOrig === 5,
+     remapped.slice(0, 10));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v6.10.0 - 2026-12-28
+
+- **Prova B (questões embaralhadas)** na aba Gabarito: cadastre a ordem da prova B do dia (número da questão original em cada posição da B, ex.: `3, 1, 2`), confira o **gabarito B gerado** a partir do gabarito A, copie se quiser e alterne **Corrigir prova B / Voltar p/ prova A** com confirmação. O HUD da câmera e o título do gabarito mostram a prova ativa.
+- Folhas da prova B são guardadas na **numeração original** (com a ordem usada registrada na folha), então análise de itens, habilidades, ranking e recuperação juntam prova A e B na mesma numeração. Folhas já salvas nunca mudam ao alternar A/B, e editar o gabarito B não recalcula folhas salvas.
+- Ordem inválida (faltando, repetida ou fora do dia) é recusada com a questão apontada, nunca corrigida em silêncio. Salvo no aparelho e no backup, por dia.
+- Núcleo de leitura intocado.
+
 ## v6.9.0 - 2026-12-28
 
 - **Habilidades / temas por questão** (opcional, aba Gabarito): cadastre uma por linha no formato `Nome: 1, 3, 5-8` (aceita código BNCC no nome, lista e faixa, numeração global 1–180). Em Notas & Análise, **Desempenho por habilidade/tema** ordena da mais fraca para a mais forte (acerto médio ponderado, questão mais difícil, selo revisar/atenção/ok); a habilidade também aparece no cartão de cada questão da análise.
