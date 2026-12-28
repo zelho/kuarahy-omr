@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.21.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.21.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.22.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.22.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 10);
+     (hist.match(/<details class="tool-card">/g) || []).length === 11);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -695,7 +695,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
 }
 
-// ---------- folhas com nome da turma (v6.21.0) ----------
+// ---------- folhas com nome da turma (v6.22.0) ----------
 {
   const ctx = vm.createContext({ console });
   vm.runInContext([extract(index, 'sheetQrPayload'), extract(index, 'parseSheetQr'), extract(index, 'buildNamedSheets')].join('\n') +
@@ -727,7 +727,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
 }
 
 
-// ---------- modelo próprio de folha (v6.21.0) ----------
+// ---------- modelo próprio de folha (v6.22.0) ----------
 {
   const ctx = vm.createContext({ console });
   vm.runInContext('const ESC_MAP = {"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;","\'":"&#39;"};' +
@@ -795,6 +795,44 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
     const good = marks.filter((m, i) => m === truth[i]).length;
     ok(`modelo próprio ${nome}: motor lê a folha desenhada (sintético)`, out.ok && good >= 58, `${good}/60 ok=${out.ok} ${out.error || ''}`);
   }
+}
+
+
+// ---------- evolução da turma (v6.22.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'buildEvolution'), extract(index, 'evolutionText')].join('\n') +
+    '\nglobalThis.__evo = { buildEvolution, evolutionText };', ctx);
+  const { buildEvolution, evolutionText } = ctx.__evo;
+  const rec = (name, examName, grade, day) => ({ name, className: '9A', examName, grade,
+    savedAt: `2026-0${day}-10T12:00:00.000Z` });
+  const got = buildEvolution([
+    rec('Ana', 'Prova 2', 9, 3), rec('Ana', 'Prova 1', 6, 2), rec('Ana', 'Prova 1', 7, 2),
+    rec('Bruno', 'Prova 1', 8, 2), rec('Bruno', 'Prova 2', 6, 3),
+    rec('Caio', 'Prova 1', 5, 2),
+    { name: 'SemNota', className: '9A', examName: 'Prova 1', grade: 'x' },
+    { name: 'Duda', className: '', examName: '', grade: 10, savedAt: '2026-02-10T12:00:00.000Z' },
+  ], 7);
+  const c = got.classes.find(x => x.className === '9A');
+  ok('evolução: provas na ordem da correção, média e variação vs anterior',
+     c.exams.map(e => e.examName).join(',') === 'Prova 1,Prova 2' &&
+     Math.abs(c.exams[0].avg - (7 + 8 + 5) / 3) < 1e-9 &&
+     Math.abs(c.exams[1].deltaAvg - (7.5 - 20 / 3)) < 1e-9 &&
+     c.exams[0].pctAbove === 67 && got.comparable === 1,
+     JSON.stringify(c.exams));
+  const ana = c.students.find(st => st.name === 'Ana'), bruno = c.students.find(st => st.name === 'Bruno'),
+        caio = c.students.find(st => st.name === 'Caio');
+  ok('evolução: recorreção vale a recente, tendência ▲/▼ e aluno de 1 prova sem tendência',
+     ana.series.join(',') === '7,9' && ana.trend === '▲' && bruno.trend === '▼' &&
+     caio.trend === '' && c.improved === 1 && c.declined === 1,
+     JSON.stringify(c.students));
+  const txt = evolutionText(got, { version: '6.22.0', date: '28/12/2026' });
+  ok('evolução: texto de envio só com números da turma, sem nome de aluno',
+     txt.includes('9A') && txt.includes('média') && !txt.includes('Ana') && !txt.includes('Bruno') &&
+     buildEvolution([], 7).classes.length === 0 && buildEvolution(null, 'x').cutoff === 7, txt);
+  ok('evolução ligada na aba Notas (accordion, render e botões)',
+     index.includes('id="evolutionList"') && index.includes('renderEvolution();') &&
+     index.includes('data-act="shareEvolution"') && index.includes('shareEvolution:'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

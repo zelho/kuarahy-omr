@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.22.0 - 2026-12-28
+
+- **📈 Evolução da turma entre provas** em Notas: compara as médias de cada prova da mesma turma na ordem em que foram corrigidas (barra, média, variação ▲/▼ vs prova anterior, % acima da nota de corte da recuperação) e mostra a tabela aluno × prova com a tendência de cada um (▲ subiu, ● estável, ▼ caiu; limiar de 0,5 entre a primeira e a última prova).
+- Recorreção da mesma prova para o mesmo aluno conta uma vez só, valendo a mais recente — nem a média nem a tendência dobram. Aluno com uma prova só aparece sem tendência, sem inventar comparação.
+- Botões de enviar/copiar levam **só os números da turma, sem nome de aluno** (mesmo cuidado do relatório para a coordenação). Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.21.0 - 2026-12-28
 
 - **Modelo próprio de folha do Kuarahy** (pedido do professor: gerar modelos próprios como alternativa ao modelo pré-estabelecido, pensando em eficiência, economia de espaço e melhor correção) em Início → 🖨️ Folha para imprimir. O modelo atual continua funcionando igual; o próprio é só mais uma opção.
