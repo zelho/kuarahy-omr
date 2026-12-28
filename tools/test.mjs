@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.20.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.20.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.21.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.21.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -695,7 +695,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
 }
 
-// ---------- folhas com nome da turma (v6.20.0) ----------
+// ---------- folhas com nome da turma (v6.21.0) ----------
 {
   const ctx = vm.createContext({ console });
   vm.runInContext([extract(index, 'sheetQrPayload'), extract(index, 'parseSheetQr'), extract(index, 'buildNamedSheets')].join('\n') +
@@ -724,6 +724,77 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('botão de folhas com nome ligado e QR preenche o aluno (fora do lote)',
      index.includes('data-act="printNamedSheets"') && index.includes('printNamedSheets: () => printNamedSheets()') &&
      index.includes("if (studentName && !BATCH.on)"));
+}
+
+
+// ---------- modelo próprio de folha (v6.21.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext('const ESC_MAP = {"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;","\'":"&#39;"};' +
+    'const esc = s => String(s ?? "").replace(/[&<>"\']/g, c => ESC_MAP[c]);' +
+    [extract(index, 'sheetQrPayload'), extract(index, 'parseSheetQr'),
+     extract(index, 'ownSheetLayout'), extract(index, 'ownSheetBubble'),
+     extract(index, 'buildOwnSheetHtml'), extract(index, 'ownSheetPages')].join('\n') +
+    '\nglobalThis.__own = { sheetQrPayload, parseSheetQr, ownSheetLayout, ownSheetBubble, buildOwnSheetHtml, ownSheetPages };', ctx);
+  const { sheetQrPayload: qp, parseSheetQr: pq, ownSheetLayout, ownSheetBubble, buildOwnSheetHtml, ownSheetPages } = ctx.__own;
+  const conf = ownSheetLayout('conforto'), econ = ownSheetLayout('frenteverso');
+  const b1 = ownSheetBubble(conf, 0, 0), bE = ownSheetBubble(conf, 89, 4), b46 = ownSheetBubble(conf, 45, 0);
+  ok('modelo próprio: bolhas na geometria exata do leitor (u 0→1, 45 linhas)',
+     b1.u === 0 && bE.u === 1 && Math.abs(b46.u - 0.6484) < 1e-9 &&
+     Math.abs((bE.y - b1.y) - conf.gridH) < 1e-9 && b1.d > 4 && b1.d < 5,
+     JSON.stringify({ b1, bE }));
+  ok('econômico frente/verso: mesma geometria do conforto, 1 folha por página',
+     econ.perPage === 1 && econ.spanW === conf.spanW && econ.gridH === conf.gridH &&
+     ownSheetPages('frenteverso', [1, 2]).length === 2 &&
+     ownSheetPages('conforto', [1, 2]).length === 2);
+  const html = buildOwnSheetHtml({ layout: 'conforto', day: 2, qCount: 60, className: '9A',
+    examName: 'Simulado <b>', student: { name: 'Ana <Souza>', code: '123' }, qrHtml: '<canvas></canvas>' });
+  ok('folha própria: 450 bolhas, inativas clarinhas, nome escapado, Dia 2 numera 46–135',
+     (html.match(/k-bubble/g) || []).length === 450 &&
+     (html.match(/k-bubble inactive/g) || []).length === 150 &&
+     html.includes('Ana &lt;Souza&gt;') && html.includes('Simulado &lt;b&gt;') &&
+     html.includes('>46<') && html.includes('>135<') && html.includes('rascunho'));
+  const payload = qp({ className: '9A', examName: 'Prova', day: 1, qCount: 45, model: 'K2' });
+  const payloadNome = qp({ className: '9A', examName: 'Prova', day: 1, qCount: 45, studentName: 'Ana', studentCode: '7', model: 'K2' });
+  ok('QR do modelo próprio: marcador K2 sem deslocar campos; folha antiga sem modelo',
+     pq(payload).model === 'K2' && pq(payload).studentName === '' && pq(payload).qCount === 45 &&
+     pq(payloadNome).studentName === 'Ana' && pq(payloadNome).model === 'K2' &&
+     pq('KUARAHY1|9A|Prova|1|45').model === '', payload);
+  ok('botões do modelo próprio ligados (sem remover o modelo atual)',
+     index.includes('data-act="printOwnSheet"') && index.includes('data-act="printOwnNamedSheets"') &&
+     index.includes('data-act="printSheet"') && index.includes('printOwnSheet: () => printOwnSheets(false)'));
+  // leitura sintética da folha própria desenhada nas proporções reais (mm)
+  for (const [nome, L, W] of [['conforto', conf, 900]]) {
+    const H = Math.round(W * 284 / L.sheetW), rgba = new Uint8ClampedArray(W * H * 4).fill(255);
+    const px = mm => mm / L.sheetW * W;
+    let sd = 11; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const truth = [];
+    for (let q = 0; q < 90; q++) {
+      const marked = q < 60 ? Math.floor(rnd() * 5) : -1;
+      truth.push(marked < 0 ? '-' : 'ABCDE'[marked]);
+      for (let o = 0; o < 5; o++) {
+        const b = ownSheetBubble(L, q, o), cx = px(b.x), cy = px(b.y), r = px(b.d) / 2;
+        for (let y = Math.floor(cy - r - 2); y <= cy + r + 2; y++) for (let x = Math.floor(cx - r - 2); x <= cx + r + 2; x++) {
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const dist = Math.hypot(x - cx, y - cy), i = (y * W + x) * 4;
+          if (o === marked && dist <= r * 0.92) rgba[i] = rgba[i + 1] = rgba[i + 2] = 30;
+          else if (Math.abs(dist - r) <= 1.1) rgba[i] = rgba[i + 1] = rgba[i + 2] = q < 60 ? 60 : 205;
+        }
+      }
+    }
+    const cctx = vm.createContext({ console, performance });
+    vm.runInContext([extract(index, 'createRingContrastTools'), extract(index, 'decideCore'), extract(index, 'createOMREngineCore')].join('\n'), cctx);
+    const core = vm.runInContext('createOMREngineCore()', cctx);
+    const corners = [ownSheetBubble(L, 0, 0), ownSheetBubble(L, 45, 4), ownSheetBubble(L, 89, 4), ownSheetBubble(L, 44, 0)]
+      .map(b => ({ x: b.x / L.sheetW, y: b.y / 284 }));
+    const out = core.handle({ cmd: 'loadAndRun', rgbaBuffer: rgba.buffer.slice(0), imgW: W, imgH: H,
+      corners, cornerLocks: [false, false, false, false], qCount: 60, dayOffset: 0,
+      key: 'A'.repeat(180), calib: 0, masterCapture: false, skipSnap: false, needSnap: true,
+      liveFast: false, enhanceContrastOn: false, manual: {}, wantNorm: false }, () => {});
+    const marks = (out.results || []).slice(0, 60).map(r => r.marked);
+    const good = marks.filter((m, i) => m === truth[i]).length;
+    ok(`modelo próprio ${nome}: motor lê a folha desenhada (sintético)`, out.ok && good >= 58, `${good}/60 ok=${out.ok} ${out.error || ''}`);
+  }
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

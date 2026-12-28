@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v6.21.0 - 2026-12-28
+
+- **Modelo próprio de folha do Kuarahy** (pedido do professor: gerar modelos próprios como alternativa ao modelo pré-estabelecido, pensando em eficiência, economia de espaço e melhor correção) em Início → 🖨️ Folha para imprimir. O modelo atual continua funcionando igual; o próprio é só mais uma opção.
+- As bolhas são desenhadas **na geometria exata que o leitor espera** (mesmas posições relativas e 45 linhas do modelo atual), com letras **A–E no topo de cada bloco**, números ao lado de cada linha, cabeçalho compacto com QR, pouca tinta (só o contorno das bolhas) e o **vão do meio aproveitado como rascunho**. Questões fora da prova saem clarinhas, só para manter a mira da leitura.
+- Dois formatos: **Conforto** (1 folha por página, bolha maior) e **Econômico frente e verso** (Dia 1 na frente, Dia 2 no verso — metade do papel numa prova de 2 dias). Os dois têm versão **com nome da turma** (uma folha por aluno, QR próprio). Um formato 2 folhas estreitas por página foi testado e descartado: a leitura sintética ficou instável nessa proporção.
+- QR do modelo próprio leva um marcador no fim (`K2`) sem deslocar os campos antigos: app antigo lê turma/prova/dia/questões/aluno do mesmo jeito, e folha antiga continua lida no app novo. Núcleo de leitura intocado.
+
 ## v6.20.0 - 2026-12-28
 
 - **Folhas com nome da turma** em Início → 🖨️ Folha para imprimir: o botão **👥 Folhas com nome da turma** imprime **uma folha por aluno** da lista da turma ativa (ordem da lista, uma página cada), já com **nome e matrícula** (quando cadastrada) e um **QR próprio por aluno**.
