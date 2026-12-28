@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.10.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.10.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.11.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.11.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -415,6 +415,24 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('prova B: respostas remapeadas p/ numeração original, acertos iguais',
      remapped.slice(0, 5) === 'ABCXE' && remapped.length === 90 && hitsB === hitsOrig && hitsOrig === 5,
      remapped.slice(0, 10));
+}
+
+// ---------- qualidade da captura: todos os problemas + o que fazer ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(extract(index, 'captureIssues') + '\nglobalThis.__ci = captureIssues;', ctx);
+  const captureIssues = ctx.__ci;
+  ok('foto boa não inventa problema (limiares no limite passam)',
+     captureIssues({ sharp: 0.9, bright: 200, glare: 0 }).length === 0 &&
+     captureIssues({ sharp: 0.40, bright: 85, glare: 0.06 }).length === 0 &&
+     captureIssues(null).length === 0 && captureIssues(undefined).length === 0);
+  const all = captureIssues({ sharp: 0.1, bright: 40, glare: 0.3 });
+  ok('foto ruim lista desfocada + escura + reflexo de uma vez, cada um com dica',
+     all.map(i => i.code).join(',') === 'blur,dark,glare' &&
+     all.every(i => i.label && i.tip && i.tip.length > 20), JSON.stringify(all));
+  ok('um problema só não arrasta os outros',
+     captureIssues({ sharp: 0.9, bright: 200, glare: 0.2 }).map(i => i.code).join() === 'glare' &&
+     captureIssues({ sharp: 0.2, bright: 200, glare: 0 }).map(i => i.code).join() === 'blur');
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

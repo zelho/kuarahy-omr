@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.11.0 - 2026-12-28
+
+- **Diagnóstico da foto completo e acionável** (robustez de leitura, equipe): quando a foto está ruim, o aviso lista **todos** os problemas de uma vez — desfocada, escura e/ou muito reflexo — e diz o que fazer em cada caso (segurar firme e esperar focar, aumentar a luz/lanterna sem sombra, inclinar o celular p/ tirar o brilho). Antes só o primeiro problema aparecia.
+- Mesmos limiares de qualidade de sempre: foto boa continua boa e foto ruim continua pedindo conferência (lote e folha-mestre iguais); só a mensagem melhora. Núcleo de leitura intocado.
+
 ## v6.10.0 - 2026-12-28
 
 - **Prova B (questões embaralhadas)** na aba Gabarito: cadastre a ordem da prova B do dia (número da questão original em cada posição da B, ex.: `3, 1, 2`), confira o **gabarito B gerado** a partir do gabarito A, copie se quiser e alterne **Corrigir prova B / Voltar p/ prova A** com confirmação. O HUD da câmera e o título do gabarito mostram a prova ativa.
