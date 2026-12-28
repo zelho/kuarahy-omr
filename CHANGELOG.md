@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.14.0 - 2026-12-28
+
+- **Chamada pela folha — presença e falta** em Notas & Análise: quem já tem folha corrigida nesta turma e prova entra como **presente**; quem está na lista da turma ativa e ainda não tem folha entra como **falta** (toque no nome para corrigir a folha dele). Nome é comparado sem acento/caixa, e folha com nome **fora da lista** aparece separada para conferir a digitação — nunca some. É a chamada pela entrega da folha, não substitui a chamada oficial.
+- **Enviar/Copiar chamada** gera texto pronto para WhatsApp/coordenação (faltas numeradas, fora-da-lista e revisão sinalizados) e **Chamada (.csv)** baixa Aluno;Matrícula;Situação com proteção contra fórmula. Núcleo de leitura intocado.
+
 ## v6.13.0 - 2026-12-28
 
 - **Cronômetro de prova com modo projetor**: tempos prontos (10 min a 2 h) ou tempo livre em minutos, **Iniciar/Pausar/Continuar**, **＋ 5 min** sem parar a contagem, **Zerar** e **Projetor (tela cheia)** com relógio gigante, nome da prova/turma e barra de progresso para mostrar na sala. Avisa aos **5 minutos** restantes e apita (com o som ligado) e vibra no fim; nos últimos 5 min fica amarelo e no último minuto, vermelho.

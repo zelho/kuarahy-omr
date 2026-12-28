@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.13.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.13.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.14.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.14.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -475,6 +475,38 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      timerPhase(300, 2700) === 'atencao' && timerPhase(61, 2700) === 'atencao' &&
      timerPhase(60, 2700) === 'final' && timerPhase(1, 2700) === 'final' &&
      timerPhase(0, 2700) === 'fim' && timerPhase(-5, 2700) === 'fim');
+}
+
+// ---------- chamada pela folha (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'normalizeNameKey'), extract(index, 'buildAttendance'),
+                   extract(index, 'attendanceText'), extract(index, 'attendanceCSV'),
+                   extract(index, 'reportFooter')].join('\n') +
+    '\nglobalThis.__att = { normalizeNameKey, buildAttendance, attendanceText, attendanceCSV };', ctx);
+  const { normalizeNameKey, buildAttendance, attendanceText, attendanceCSV } = ctx.__att;
+  const students = [{ name: 'João Silva', code: '101' }, { name: 'Maria Souza', code: '102' },
+                    { name: 'Ana Lima', code: '' }, { name: '=Perigoso', code: '103' }];
+  const records = [{ name: 'joao  silva' }, { name: 'MARIA SOUZA', reviewPending: true },
+                   { name: 'Aluno De Fora' }, { name: 'aluno de fora' }, { name: '' }];
+  const got = buildAttendance(students, records);
+  ok('chamada: presente sem acento/caixa, falta e fora-da-lista sem duplicar',
+     normalizeNameKey('  João   SILVA ') === 'joao silva' &&
+     got.total === 4 && got.present === 2 && got.absent.map(r => r.name).join(',') === 'Ana Lima,=Perigoso' &&
+     got.extras.length === 1 && got.extras[0].name === 'Aluno De Fora' &&
+     got.rows[1].reviewPending === true, JSON.stringify(got));
+  const txt = attendanceText(got, { title: '9º A · Prova 1', version: '6.14.0', date: '28/12/2026' });
+  ok('chamada: texto com faltas numeradas, fora-da-lista e revisão',
+     txt.includes('2 presente(s) · 2 falta(s) · 4 na lista') && txt.includes('1. Ana Lima') &&
+     txt.includes('fora da lista') && txt.includes('aguardando revisão'), txt);
+  const csv = attendanceCSV(got);
+  ok('chamada: CSV Aluno;Matrícula;Situação anti-fórmula',
+     csv.split('\n')[0] === 'Aluno;Matrícula;Situação' &&
+     csv.includes('"João Silva";"101";"Presente"') && csv.includes('"Ana Lima";"";"Falta"') &&
+     csv.includes('"\'=Perigoso";"103";"Falta"'), csv);
+  ok('chamada: sem lista não inventa presença',
+     buildAttendance([], records).total === 0 && buildAttendance(null, null).present === 0 &&
+     attendanceText(buildAttendance(students, students.map(s2 => ({ name: s2.name }))), {}).includes('Nenhuma falta'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
