@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.20.0 - 2026-12-28
+
+- **Folhas com nome da turma** em Início → 🖨️ Folha para imprimir: o botão **👥 Folhas com nome da turma** imprime **uma folha por aluno** da lista da turma ativa (ordem da lista, uma página cada), já com **nome e matrícula** (quando cadastrada) e um **QR próprio por aluno**.
+- Ao fotografar a folha, o QR preenche **turma, prova, nº de questões e o nome do aluno** — sem digitar nome folha a folha. O formato novo só acrescenta campos no fim do QR: folha nova em versão antiga do app continua identificando turma/prova, e folha antiga continua sendo lida normalmente. Sem lista salva, o app avisa e não imprime nada. Núcleo de leitura intocado.
+
 ## v6.19.0 - 2026-12-28
 
 - **Organização das abas e da primeira tela** (pedido do professor: a primeira aba estava poluída): agora são **4 abas** — **🏠 Início, 📷 Corrigir, 🔑 Gabarito, 📊 Notas** — logo abaixo de um cabeçalho compacto, sem precisar rolar para achar a navegação.

@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.19.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.19.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.20.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.20.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -693,6 +693,37 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const ids = [...index.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(m => m[1]);
   ok('sem id duplicado depois da reorganização', new Set(ids).size === ids.length,
      ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
+}
+
+// ---------- folhas com nome da turma (v6.20.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'sheetQrPayload'), extract(index, 'parseSheetQr'), extract(index, 'buildNamedSheets')].join('\n') +
+    '\nglobalThis.__sheet = { sheetQrPayload, parseSheetQr, buildNamedSheets };', ctx);
+  const { sheetQrPayload, parseSheetQr, buildNamedSheets } = ctx.__sheet;
+  const novo = sheetQrPayload({ className: '9A', examName: 'Prova 1', day: 1, qCount: 20, studentName: 'Ana Souza', studentCode: '123' });
+  const lido = parseSheetQr(novo);
+  ok('folha com nome: QR leva e volta turma/prova/dia/questões/aluno/matrícula',
+     novo === 'KUARAHY1|9A|Prova 1|1|20|Ana Souza|123' &&
+     lido.className === '9A' && lido.examName === 'Prova 1' && lido.day === 1 && lido.qCount === 20 &&
+     lido.studentName === 'Ana Souza' && lido.studentCode === '123', novo);
+  const antigo = parseSheetQr('KUARAHY1|9A|Prova 1|2|45');
+  ok('folha antiga (QR sem nome) continua lida, sem inventar aluno',
+     antigo.className === '9A' && antigo.day === 2 && antigo.qCount === 45 && antigo.studentName === '' &&
+     parseSheetQr('KTURMA1|abc') === null && parseSheetQr('') === null && parseSheetQr(null) === null);
+  const sujo = sheetQrPayload({ className: '9|A', examName: 'Prova\n1', day: 9, qCount: 999, studentName: 'Ana|Souza', studentCode: '1|2' });
+  ok('campo com | ou quebra de linha não desloca o QR; dia/questões limitados',
+     sujo.split('|').length === 7 && parseSheetQr(sujo).studentName === 'Ana Souza' &&
+     parseSheetQr(sujo).day === 2 && parseSheetQr(sujo).qCount === 90, sujo);
+  const lote = buildNamedSheets([{ name: ' Zeca ', code: ' 9 ' }, 'Ana', { name: '  ' }, null, { name: 'Bia' }]);
+  ok('folhas com nome: ordem da lista, vazios fora, matrícula contada',
+     lote.count === 3 && lote.withCode === 1 &&
+     lote.sheets.map(s => s.name).join(',') === 'Zeca,Ana,Bia' && lote.sheets[0].code === '9' &&
+     buildNamedSheets([]).count === 0 && buildNamedSheets(null).count === 0,
+     JSON.stringify(lote));
+  ok('botão de folhas com nome ligado e QR preenche o aluno (fora do lote)',
+     index.includes('data-act="printNamedSheets"') && index.includes('printNamedSheets: () => printNamedSheets()') &&
+     index.includes("if (studentName && !BATCH.on)"));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
