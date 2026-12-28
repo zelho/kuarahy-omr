@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.23.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.23.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.24.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.24.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 12);
+     (hist.match(/<details class="tool-card">/g) || []).length === 13);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -899,6 +899,102 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('id="retakeList"') && index.includes('renderRetakePlan();') &&
      index.includes('data-act="shareRetake"') && index.includes('data-act="copyRetake"') &&
      index.includes('shareRetake:') && index.includes('copyRetake:'));
+}
+
+
+// ---------- simular anulação de questão (v6.24.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'buildAnnulSimulation'), extract(index, 'annulSimulationText')].join('\n') +
+    '\nglobalThis.__annul = { buildAnnulSimulation, annulSimulationText };', ctx);
+  const { buildAnnulSimulation, annulSimulationText } = ctx.__annul;
+  // Dia 1 com 10 questões, gabarito todo A, nota máxima 10 (fórmula do app:
+  // anulada = ponto p/ todos, total do dia não muda).
+  const mk = (name, className, ans1, opts = {}) => {
+    const key1 = (opts.key1 || 'A'.repeat(10)).padEnd(90, 'A');
+    const days = [{ activeCount: opts.act1 || 10, maxGrade: opts.max1 || 10,
+      grade: opts.grade1 || 0, hits: 0, answers: ans1.padEnd(90, '-'), key: key1 }, opts.day2 || null];
+    return { name, className, examName: 'Prova 1', reviewPending: !!opts.pending, days,
+      answers: (ans1.padEnd(90, '-') + '-'.repeat(90)), key: key1 + 'A'.repeat(90) };
+  };
+  const recs = [
+    mk('Aluno A', '9A', 'AAAAAABBBB'),   // acertou a Q1: 6/10, fica igual
+    mk('Aluno B', '9A', 'BAAAAAABBB'),   // errou a Q1: 6/10 -> 7/10, cruza o corte 7
+    mk('Aluno C', '9A', '-BBBBBBBBB'),   // branco na Q1: 0 -> 1
+    mk('Aluno D', '9A', 'XAAAAAAAAA', { pending: true }), // dupla na Q1: 9 -> 10
+  ];
+  const before = JSON.stringify(recs);
+  const got = buildAnnulSimulation(recs, { day: 1, question: 1, activeLimit: 10,
+    key: 'A'.repeat(180), keyDefined: true, cutoff: 7,
+    skills: [{ name: 'Astronomia', qs: [1] }] });
+  ok('anulação: quem acertou fica igual; erro/branco/dupla ganha 1 acerto (ponto p/ todos)',
+     got.ok && got.sheets === 4 && got.correct === 1 && got.up === 3 && got.same === 1 &&
+     got.down === 0 && got.maxGain === 1 && got.maxLoss === 0 && got.key === 'A' &&
+     got.skills.join() === 'Astronomia' && got.pending === 1,
+     JSON.stringify(got));
+  ok('anulação: média atual -> simulada e cruzamento do corte p/ cima (ninguém desce)',
+     Math.abs(got.avgNow - 5.25) < 1e-9 && Math.abs(got.avgSim - 6) < 1e-9 &&
+     got.crossUp === 1 && got.crossDown === 0 &&
+     JSON.stringify(recs) === before,   // prévia não altera folha nenhuma
+     JSON.stringify(got));
+  const txt = annulSimulationText(got, { title: '9A · Prova 1', version: '6.24.0', date: '28/12/2026' });
+  ok('anulação: texto de envio só com números, sem nome de aluno, com aviso de simulação',
+     txt.includes('*Q1* (Dia 1, questão 1 do dia)') && txt.includes('gabarito atual: A') &&
+     txt.includes('Média da turma: *5,25 → 6,00* (+0,75)') && txt.includes('🎯 Astronomia') &&
+     txt.includes('É só simulação') && txt.includes('v6.24.0') &&
+     !txt.includes('Aluno A') && !txt.includes('Aluno B'), txt);
+  // dois dias: nota final = média das notas dos dias (escalas iguais)
+  const twoDays = [mk('Aluno E', '9A', 'BAAAAABBBB', { grade1: 5,
+    day2: { activeCount: 10, maxGrade: 10, grade: 8, hits: 8,
+            answers: 'AAAAAAAA'.padEnd(90, '-'), key: 'A'.repeat(90) } })];
+  const got2 = buildAnnulSimulation(twoDays, { day: 1, question: 1, activeLimit: 10, cutoff: 7 });
+  ok('anulação: dois dias combinam como no app (média dos dias) e cruza o corte',
+     got2.ok && Math.abs(got2.avgNow - 6.5) < 1e-9 && Math.abs(got2.avgSim - 7) < 1e-9 &&
+     got2.crossUp === 1 && got2.maxGain === 0.5, JSON.stringify(got2));
+  // escalas diferentes: média ponderada pelas questões ativas
+  const weighted = [mk('Aluno F', '9A', 'BAAAAABBBB', { grade1: 5,
+    day2: { activeCount: 30, maxGrade: 100, grade: 80, hits: 24,
+            answers: ''.padEnd(90, '-'), key: 'A'.repeat(90) } })];
+  const gotW = buildAnnulSimulation(weighted, { day: 1, question: 1, activeLimit: 10, cutoff: 7 });
+  ok('anulação: escalas diferentes ponderam pelas questões ativas, como no app',
+     Math.abs(gotW.avgNow - 61.25) < 1e-9 && Math.abs(gotW.avgSim - 61.5) < 1e-9,
+     JSON.stringify(gotW));
+  // bordas: já anulada (gabarito atual e folha), fora do ativo, sem gabarito, sem folha
+  const annulledKey = '*' + 'A'.repeat(179);
+  const mixed = [mk('Aluno G', '9A', 'BBBBBBBBBB', { key1: '*AAAAAAAAA' }),
+                 mk('Aluno H', '9B', 'BBBBBBBBBB')];
+  ok('anulação: já anulada/fora do ativo/sem gabarito/sem folha avisam sem simular',
+     buildAnnulSimulation(recs, { day: 1, question: 1, activeLimit: 10, key: annulledKey }).reason === 'ja-anulada' &&
+     buildAnnulSimulation(recs, { day: 1, question: 11, activeLimit: 10 }).reason === 'questao-fora' &&
+     buildAnnulSimulation(recs, { day: 1, question: 0, activeLimit: 10 }).reason === 'questao-fora' &&
+     buildAnnulSimulation(recs, { day: 1, question: 'x', activeLimit: 10 }).reason === 'questao-fora' &&
+     buildAnnulSimulation(recs, { day: 1, question: 1, activeLimit: 10, keyDefined: false }).reason === 'sem-gabarito' &&
+     buildAnnulSimulation(recs, { day: 2, question: 1, activeLimit: 10 }).reason === 'sem-folhas' &&
+     buildAnnulSimulation([], { day: 1, question: 1, activeLimit: 10 }).reason === 'sem-folhas' &&
+     buildAnnulSimulation(null, null).ok === false);
+  const gotMixed = buildAnnulSimulation(mixed, { day: 1, question: 1, activeLimit: 10, className: '9A' });
+  const gotAll = buildAnnulSimulation(mixed, { day: 1, question: 1, activeLimit: 10 });
+  ok('anulação: filtro de turma respeitado; folha com questão já anulada fica fora e é contada',
+     gotMixed.reason === 'ja-anulada' && gotMixed.sheets === 0 &&
+     gotAll.ok && gotAll.sheets === 1 && gotAll.excludedAnnulled === 1 &&
+     Math.abs(gotAll.avgSim - 1) < 1e-9, JSON.stringify({ gotMixed, gotAll }));
+  // Dia 2: número no dia vira numeração geral (Q91) p/ habilidade
+  const day2Rec = [{ name: 'Aluno I', className: '9A', examName: 'Prova 1',
+    answers: '-'.repeat(90) + 'B'.padEnd(90, '-'), key: 'A'.repeat(180),
+    days: [null, { activeCount: 10, maxGrade: 10, grade: 0, hits: 0,
+                   answers: 'BBBBBBBBBB'.padEnd(90, '-'), key: 'A'.repeat(90) }] }];
+  const gotD2 = buildAnnulSimulation(day2Rec, { day: 2, question: 1, activeLimit: 10,
+    skills: [{ name: 'Funções', qs: [91] }] });
+  ok('anulação: Dia 2 usa questão no dia e mostra a numeração geral Q91 + habilidade',
+     gotD2.ok && gotD2.q === 91 && gotD2.day === 2 && gotD2.skills.join() === 'Funções' &&
+     Math.abs(gotD2.avgNow - 0) < 1e-9 && Math.abs(gotD2.avgSim - 1) < 1e-9,
+     JSON.stringify(gotD2));
+  ok('anulação ligada na aba Notas (accordion, campos, render e botões)',
+     index.includes('id="annulDay"') && index.includes('id="annulQuestion"') &&
+     index.includes('id="annulSimResult"') && index.includes('data-act="simulateAnnul"') &&
+     index.includes('data-act="shareAnnulSim"') && index.includes('data-act="copyAnnulSim"') &&
+     index.includes('simulateAnnul:') && index.includes('shareAnnulSim:') &&
+     index.includes('copyAnnulSim:') && index.includes('refreshAnnulSim();'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

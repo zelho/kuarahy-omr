@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.24.0 - 2026-12-28
+
+- **🧪 Simular anulação de questão** em Notas: escolha **Dia 1 ou 2** e o **número da questão no dia** e toque em **Simular** para ver a prévia do que aconteceria se ela fosse anulada — **sem alterar gabarito, folhas nem notas salvas**. Respeita o **filtro de turma** e usa a **nota de corte da recuperação**.
+- A simulação usa a **mesma fórmula do app**: questão anulada (`*`) dá **ponto para todos** e o total de questões do dia não muda — quem já acertou fica igual; quem errou, deixou em branco ou marcou dupla ganha 1 acerto (nota do dia e nota final recalculadas como no app, inclusive com os dois dias). Mostra folhas na simulação, **média atual → média simulada**, quantos sobem/ficam iguais/descem, maior ganho/perda, quantos **cruzam o corte** para cima/baixo, gabarito atual e **habilidade/tema** da questão.
+- Avisos claros sem simular: questão **já anulada**, fora das questões ativas do dia, **gabarito do dia não definido** ou nenhuma folha com aquele dia; folha em revisão é sinalizada. Para anular de verdade, troque a letra por `*` na aba **🔑 Gabarito** e salve (o app pergunta se recalcula as folhas). Enviar/copiar leva **só os números, sem nome de aluno**. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.23.0 - 2026-12-28
 
 - **🧭 Plano de retomada** em Notas: as **10 questões que mais merecem retomada em aula**, da maior para a menor **% de erro entre quem marcou uma alternativa (A–E)**, respeitando o filtro de turma. Cada linha mostra questão, dia, % de erro (erradas/marcadas), gabarito, a **alternativa errada mais marcada** (a confusão mais comum da turma), brancos/duplas quando houver e a **habilidade/tema** cadastrada para a questão.
