@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.13.0 - 2026-12-28
+
+- **Cronômetro de prova com modo projetor**: tempos prontos (10 min a 2 h) ou tempo livre em minutos, **Iniciar/Pausar/Continuar**, **＋ 5 min** sem parar a contagem, **Zerar** e **Projetor (tela cheia)** com relógio gigante, nome da prova/turma e barra de progresso para mostrar na sala. Avisa aos **5 minutos** restantes e apita (com o som ligado) e vibra no fim; nos últimos 5 min fica amarelo e no último minuto, vermelho.
+- O cronômetro fica salvo neste aparelho: se a página recarregar no meio da prova, ele retoma de onde estava (ou mostra "tempo esgotado" se o prazo passou com a página fechada). Núcleo de leitura intocado.
+
 ## v6.12.0 - 2026-12-28
 
 - **Acessibilidade no topo do app**: botão **A Fonte** alterna fonte normal → grande → maior → normal (escala a tela toda) e botão **◐ Contraste** liga/desliga o **alto contraste** (texto, bordas e foco mais fortes, nos temas claro e escuro). A escolha fica salva neste aparelho e volta ao reabrir; preferência inválida volta ao padrão sem quebrar a tela.

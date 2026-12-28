@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.12.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.12.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.13.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.13.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -451,6 +451,30 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('acessibilidade: fonte gira normal → grande → maior → normal',
      nextFontSize('normal') === 'grande' && nextFontSize('grande') === 'maior' &&
      nextFontSize('maior') === 'normal' && nextFontSize('qualquer') === 'normal');
+}
+
+
+// ---------- cronômetro de prova / projetor (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'normalizeTimerMinutes'), extract(index, 'formatTimer'),
+                   extract(index, 'timerPhase')].join('\n') +
+    '\nglobalThis.__timer = { normalizeTimerMinutes, formatTimer, timerPhase };', ctx);
+  const { normalizeTimerMinutes, formatTimer, timerPhase } = ctx.__timer;
+  ok('cronômetro: minutos inválidos voltam a 45 e extremos são limitados',
+     normalizeTimerMinutes('') === 45 && normalizeTimerMinutes('abc') === 45 &&
+     normalizeTimerMinutes(0) === 45 && normalizeTimerMinutes(-5) === 45 &&
+     normalizeTimerMinutes('1,5') === 2 && normalizeTimerMinutes(9999) === 600 &&
+     normalizeTimerMinutes(45) === 45);
+  ok('cronômetro: formato mm:ss e h:mm:ss, nunca negativo',
+     formatTimer(45 * 60) === '45:00' && formatTimer(61) === '1:01' &&
+     formatTimer(3661) === '1:01:01' && formatTimer(0) === '0:00' &&
+     formatTimer(-10) === '0:00' && formatTimer(59.2) === '1:00');
+  ok('cronômetro: fases pronto/normal/atenção/final/fim nos limites',
+     timerPhase(2700, 2700) === 'pronto' && timerPhase(1800, 2700) === 'normal' &&
+     timerPhase(300, 2700) === 'atencao' && timerPhase(61, 2700) === 'atencao' &&
+     timerPhase(60, 2700) === 'final' && timerPhase(1, 2700) === 'final' &&
+     timerPhase(0, 2700) === 'fim' && timerPhase(-5, 2700) === 'fim');
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
