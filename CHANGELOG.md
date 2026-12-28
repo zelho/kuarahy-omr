@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.17.0 - 2026-12-28
+
+- **Revisão guiada da folha salva** em Notas & Análise: toque em **🔎 Revisar folha** (folha pendente) ou **Revisar/corrigir respostas** para abrir o painel com o motivo da pendência, os pontos de atenção (duplas e brancos em laranja, dupla primeiro) e a grade de questões do dia.
+- Toque numa questão e diga o que está marcado na folha de papel (**A–E, Branco ou Dupla**): a resposta é corrigida, a **nota recalcula na hora**, a questão ganha ✏️ de edição manual (histórico guardado na folha) e o próximo ponto de atenção abre sozinho. **✓ Concluir revisão** pede confirmação com a nota e o que ainda restar, tira o ⚠️ e já abre a **próxima folha pendente** da fila.
+- A folha salva não guarda a foto, então a conferência é na folha de papel — o painel mostra a resposta lida e o gabarito de cada questão. Núcleo de leitura intocado.
+
 ## v6.16.0 - 2026-12-28
 
 - **Relatório para a coordenação — resumo por turma** em Notas & Análise: todas as turmas e provas salvas de uma vez (sem usar o filtro), com alunos, média, mediana, maior/menor nota, quantos ficaram acima do corte (usa a nota de corte da recuperação), revisão pendente e folhas sem nota — ordenado da maior média para a menor, com o geral no fim.

@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.16.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.16.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.17.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.17.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -585,6 +585,52 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      buildCoordinationReport(null, 'x').cutoff === 7 &&
      coordinationText(buildCoordinationReport([], 7), {}).includes('Nenhuma folha salva') &&
      coordinationCSV(buildCoordinationReport([], 7)).split('\n').length === 1);
+}
+
+
+// ---------- revisão guiada (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'reviewAttentionList'), extract(index, 'applyManualAnswer'),
+                   extract(index, 'nextPendingReview'), extract(index, 'finishReview')].join('\n') +
+    '\nglobalThis.__rev = { reviewAttentionList, applyManualAnswer, nextPendingReview, finishReview };', ctx);
+  const { reviewAttentionList, applyManualAnswer, nextPendingReview, finishReview } = ctx.__rev;
+  const rec = { id: 'r1', name: 'Ana', reviewPending: true, reviewReasons: '1 dupla(s)',
+    answers: 'AXC-' + '-'.repeat(176), key: 'ABCD' + 'A'.repeat(176),
+    days: [{ activeCount: 4, maxGrade: 10, grade: 5, hits: 2, col1: 2, col2: 0,
+             answers: 'AXC-'.padEnd(90, '-'), key: 'ABCD'.padEnd(90, 'A') }, null],
+    total: 2, ofTotal: 4, grade: 5 };
+  const att = reviewAttentionList(rec);
+  ok('revisão: atenção lista dupla antes do branco, com gabarito',
+     att.length === 2 && att[0].q === 2 && att[0].kind === 'dupla' && att[0].key === 'B' &&
+     att[1].q === 4 && att[1].kind === 'branco', JSON.stringify(att));
+  const fixed = applyManualAnswer(rec, 0, 1, 'B', '2026-12-28T16:40:00Z');
+  ok('revisão: corrigir dupla p/ gabarito recalcula nota e guarda histórico',
+     fixed.ok && fixed.changed && fixed.from === 'X' && fixed.rec.days[0].hits === 3 &&
+     fixed.rec.grade === 7.5 && fixed.rec.answers.startsWith('ABC-') &&
+     fixed.rec.manualEdits.length === 1 && fixed.rec.manualEdits[0].q === 2 &&
+     rec.days[0].answers.startsWith('AXC-'), JSON.stringify(fixed.rec.grade));
+  const blanked = applyManualAnswer(fixed.rec, 0, 0, '-', '');
+  ok('revisão: corrigir acerto p/ branco derruba a nota (sem inventar)',
+     blanked.ok && blanked.rec.days[0].hits === 2 && blanked.rec.grade === 5 &&
+     reviewAttentionList(blanked.rec).length === 2, JSON.stringify(blanked.rec.grade));
+  ok('revisão: mesma letra não muda nada e inválido é recusado',
+     applyManualAnswer(rec, 0, 0, 'A', '').changed === false &&
+     !applyManualAnswer(rec, 0, 0, 'F', '').ok && !applyManualAnswer(rec, 0, 4, 'A', '').ok &&
+     !applyManualAnswer(rec, 1, 0, 'A', '').ok && !applyManualAnswer(null, 0, 0, 'A', '').ok);
+  const annulled = applyManualAnswer({ ...rec, days: [{ ...rec.days[0], key: 'A*CD'.padEnd(90, 'A') }, null] }, 0, 1, 'E', '');
+  ok('revisão: questão anulada continua contando acerto após correção',
+     annulled.ok && annulled.rec.days[0].hits === 3, JSON.stringify(annulled.rec.days[0].hits));
+  const queue = [{ id: 'a', reviewPending: true }, { id: 'b' }, { id: 'c', reviewPending: true }];
+  ok('revisão: próxima pendente gira a fila e some quando acaba',
+     nextPendingReview(queue, 'a').id === 'c' && nextPendingReview(queue, 'c').id === 'a' &&
+     nextPendingReview(queue, 'zzz').id === 'a' &&
+     nextPendingReview([{ id: 'a', reviewPending: true }], 'a') === null &&
+     nextPendingReview([], 'a') === null);
+  const done = finishReview(rec, '2026-12-28T16:41:00Z');
+  ok('revisão: concluir tira pendência/motivo e registra quando',
+     !done.reviewPending && !done.reviewReasons && done.reviewedAt === '2026-12-28T16:41:00Z' &&
+     rec.reviewPending === true && finishReview(null, '') === null);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
