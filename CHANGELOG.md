@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.18.0 - 2026-12-28
+
+- **Espelhos da turma em lote (PDF)** em Notas & Análise: o botão **🖨️ Espelhos da turma (PDF)** imprime o espelho de respostas de todos os alunos de uma vez, **um por página**, em ordem alfabética e respeitando o filtro de turma — pronto para salvar como PDF e entregar/recortar para a turma sem abrir aluno por aluno.
+- Cada espelho traz nome, turma/prova, nota, acertos, Dia 1/Dia 2 (dia não corrigido continua "não corrigido", nunca zero) e a grade compacta marcada/gabarito com ✅ acerto, ❌ erro, ⚪ branco, ⚠️ dupla e anulada. Folha aguardando revisão entra sinalizada e o app avisa quantas são antes de imprimir. Núcleo de leitura intocado.
+
 ## v6.17.0 - 2026-12-28
 
 - **Revisão guiada da folha salva** em Notas & Análise: toque em **🔎 Revisar folha** (folha pendente) ou **Revisar/corrigir respostas** para abrir o painel com o motivo da pendência, os pontos de atenção (duplas e brancos em laranja, dupla primeiro) e a grade de questões do dia.

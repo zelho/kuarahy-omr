@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.17.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.17.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.18.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.18.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -631,6 +631,35 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('revisão: concluir tira pendência/motivo e registra quando',
      !done.reviewPending && !done.reviewReasons && done.reviewedAt === '2026-12-28T16:41:00Z' &&
      rec.reviewPending === true && finishReview(null, '') === null);
+}
+
+
+// ---------- espelhos em lote (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'mirrorCells'), extract(index, 'buildBatchMirrors')].join('\n') +
+    '\nglobalThis.__mir = { mirrorCells, buildBatchMirrors };', ctx);
+  const { mirrorCells, buildBatchMirrors } = ctx.__mir;
+  const ana = { name: 'Ana', className: '9A', answers: 'AXC-' + '-'.repeat(86) + 'B' + '-'.repeat(89),
+    key: 'AB*D' + 'A'.repeat(86) + 'B' + 'A'.repeat(89),
+    days: [{ activeCount: 4 }, { activeCount: 1 }], grade: 7.5, total: 3, ofTotal: 5 };
+  const cells = mirrorCells(ana);
+  ok('espelho: células só dos dias corrigidos, com status certo',
+     cells.length === 5 && cells.map(c => c.status).join(',') === 'acerto,dupla,anulada,branco,acerto' &&
+     cells[1].marked === 'DUPLA' && cells[3].marked === '—' && cells[4].q === 91,
+     JSON.stringify(cells));
+  const semDia2 = mirrorCells({ ...ana, days: [{ activeCount: 2 }, null] });
+  ok('espelho: dia não corrigido não entra (não vira branco/zero)',
+     semDia2.length === 2 && mirrorCells(null).length === 0 && mirrorCells({}).length === 0);
+  const lote = buildBatchMirrors([
+    { name: 'Zeca', className: '9A', reviewPending: true, days: [{ activeCount: 1 }, null], answers: 'A', key: 'A' },
+    ana,
+    { name: 'Ana', className: '9B', days: [{ activeCount: 1 }, null], answers: 'B', key: 'A' }]);
+  ok('espelhos em lote: ordem alfabética (turma desempata) e pendentes contados',
+     lote.count === 3 && lote.pending === 1 &&
+     lote.mirrors.map(m => m.rec.name + '/' + m.rec.className).join(',') === 'Ana/9A,Ana/9B,Zeca/9A' &&
+     buildBatchMirrors([]).count === 0 && buildBatchMirrors(null).pending === 0,
+     JSON.stringify(lote.mirrors.map(m => m.rec.name)));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
