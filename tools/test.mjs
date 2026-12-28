@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.6.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.6.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.7.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.7.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -310,6 +310,36 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      got.tsv.includes('Sem Nota\t\t') && !got.csv.includes('"0,00"') &&
      ctx.__launch([]).csv === 'Aluno;Turma;Nota' && ctx.__launch(null).count === 0,
      got.csv);
+}
+
+// ---------- recuperação / segunda chamada (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  const fmtStub = "const fmt = (n, d = 1) => (Number.isFinite(+n) ? Number(n).toFixed(d).replace('.', ',') : '—');\n";
+  vm.runInContext(fmtStub + extract(index, 'reportFooter') + '\n' +
+    extract(index, 'buildRecoveryList') + '\n' + extract(index, 'recoveryText') +
+    '\nglobalThis.__rec = { buildRecoveryList, recoveryText };', ctx);
+  const got = ctx.__rec.buildRecoveryList([
+    { name: 'Ana', className: '9º A', grade: 8.5, total: 40, ofTotal: 45 },
+    { name: 'Beto', className: '9º A', grade: 5.25, total: 20, ofTotal: 45, reviewPending: true },
+    { name: 'Cida', className: '9º B', grade: 7, total: 30, ofTotal: 45 },
+    { name: 'Davi', className: '9º B', grade: 3.5, total: 10, ofTotal: 45 },
+    { name: 'Sem Nota', className: '', grade: null }
+  ], 7);
+  ok('recuperação lista abaixo do corte, menor primeiro, sem nota fora',
+     got.below.map(r => r.name).join(',') === 'Davi,Beto' && got.total === 4 && got.pending === 1,
+     JSON.stringify(got.below.map(r => r.name)));
+  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.7.0', date: '28/12/2026' });
+  ok('recuperação texto WhatsApp com corte, revisão e rodapé',
+     txt.includes('*📚 Recuperação / segunda chamada — 9º ano · Simulado*') &&
+     txt.includes('Nota abaixo de 7,0 · 2 de 4') &&
+     txt.includes('1. Davi (9º B) — nota *3,5* (10/45)') &&
+     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.7.0 · 28/12/2026_'), txt);
+  ok('recuperação corte inválido volta a 7 e ninguém abaixo celebra',
+     ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 'x').cutoff === 7 &&
+     ctx.__rec.recoveryText(ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 7), {})
+       .includes('Ninguém abaixo do corte') &&
+     ctx.__rec.buildRecoveryList(null, 99).cutoff === 10);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

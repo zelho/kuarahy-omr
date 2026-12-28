@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.7.0 - 2026-12-28
+
+- **Recuperação / segunda chamada** em Notas & Análise: lista quem ficou abaixo da nota de corte (ajustável, padrão 7,0), da menor para a maior nota, respeitando o filtro de turma; **Enviar lista**/**Copiar lista** gera texto pronto para WhatsApp/coordenação, com folha em revisão sinalizada. Aluno sem nota nunca entra como zero.
+- Núcleo de leitura intocado.
+
 ## v6.6.0 - 2026-12-28
 
 - Lista de lançamento de notas em Notas & Análise: **Copiar p/ lançamento** copia aluno, turma e nota (vírgula decimal, 2 casas) em ordem alfabética, pronta para colar em planilha ou no lançamento do sistema da escola; **Lançamento (.csv)** baixa o mesmo em CSV limpo (Aluno;Turma;Nota, com proteção contra fórmula). Respeita o filtro de turma e avisa se alguma folha em revisão entrou na lista.
