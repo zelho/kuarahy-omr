@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.5.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.5.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.6.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.6.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -286,6 +286,30 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      preview.includes('Prova: não definida na cópia · Simulado agora') &&
      preview.includes('Gabarito Dia 2: não definido na cópia · definido agora'),
      preview);
+}
+
+// ---------- lista de lançamento de notas (função pura) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(extract(index, 'buildLaunchList') + '\nglobalThis.__launch = buildLaunchList;', ctx);
+  const got = ctx.__launch([
+    { name: 'Zeca "Zé" Silva', className: '9º A', grade: 7.5 },
+    { name: '=cmd', className: '9º A', grade: 10, reviewPending: true },
+    { name: 'Ana Beatriz', className: '9º B', grade: 6.666 },
+    { name: 'Sem Nota', className: '', grade: null }
+  ]);
+  ok('lançamento ordena alfabeticamente e conta revisão pendente',
+     got.count === 4 && got.pending === 1 && got.tsv.split('\n')[0].startsWith('=cmd\t') &&
+     got.tsv.split('\n')[1].startsWith('Ana Beatriz\t9º B\t6,67'),
+     got.tsv);
+  ok('lançamento CSV limpo: cabeçalho, vírgula decimal, aspas e anti-fórmula',
+     got.csv.startsWith('Aluno;Turma;Nota\n"\'=cmd";"9º A";"10,00"') &&
+     got.csv.includes('"Zeca ""Zé"" Silva";"9º A";"7,50"'),
+     got.csv);
+  ok('lançamento sem nota nunca vira zero e lista vazia só tem cabeçalho',
+     got.tsv.includes('Sem Nota\t\t') && !got.csv.includes('"0,00"') &&
+     ctx.__launch([]).csv === 'Aluno;Turma;Nota' && ctx.__launch(null).count === 0,
+     got.csv);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.6.0 - 2026-12-28
+
+- Lista de lançamento de notas em Notas & Análise: **Copiar p/ lançamento** copia aluno, turma e nota (vírgula decimal, 2 casas) em ordem alfabética, pronta para colar em planilha ou no lançamento do sistema da escola; **Lançamento (.csv)** baixa o mesmo em CSV limpo (Aluno;Turma;Nota, com proteção contra fórmula). Respeita o filtro de turma e avisa se alguma folha em revisão entrou na lista.
+- Núcleo de leitura intocado.
+
 ## v6.5.0 - 2026-12-28
 
 - Cópias de segurança automáticas neste aparelho, em Notas & Análise: ficam as últimas 5 versões dos dados, guardadas só no aparelho (IndexedDB, sem nuvem nem servidor) — automática a cada ~15 min de uso com dados, ou na hora com **Guardar cópia agora**.
