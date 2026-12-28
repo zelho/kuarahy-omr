@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.14.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.14.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.15.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.15.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -495,7 +495,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      got.total === 4 && got.present === 2 && got.absent.map(r => r.name).join(',') === 'Ana Lima,=Perigoso' &&
      got.extras.length === 1 && got.extras[0].name === 'Aluno De Fora' &&
      got.rows[1].reviewPending === true, JSON.stringify(got));
-  const txt = attendanceText(got, { title: '9º A · Prova 1', version: '6.14.0', date: '28/12/2026' });
+  const txt = attendanceText(got, { title: '9º A · Prova 1', version: '6.15.0', date: '28/12/2026' });
   ok('chamada: texto com faltas numeradas, fora-da-lista e revisão',
      txt.includes('2 presente(s) · 2 falta(s) · 4 na lista') && txt.includes('1. Ana Lima') &&
      txt.includes('fora da lista') && txt.includes('aguardando revisão'), txt);
@@ -507,6 +507,37 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('chamada: sem lista não inventa presença',
      buildAttendance([], records).total === 0 && buildAttendance(null, null).present === 0 &&
      attendanceText(buildAttendance(students, students.map(s2 => ({ name: s2.name }))), {}).includes('Nenhuma falta'));
+}
+
+// ---------- prova rápida: gabarito colado (função pura) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(extract(index, 'parseQuickExam') + '\nglobalThis.__qe = parseQuickExam;', ctx);
+  const parseQuickExam = ctx.__qe;
+  const simples = parseQuickExam('ABCDE', 5);
+  ok('prova rápida: formato simples e minúsculas',
+     simples.ok && simples.key === 'ABCDE' && simples.found === 5 && simples.missing === 0 && simples.extra === 0 &&
+     parseQuickExam('abcde', '5').key === 'ABCDE', JSON.stringify(simples));
+  ok('prova rápida: separadores e números (1-A 2-B...) são ignorados',
+     parseQuickExam('1-A 2-B, 3) C; 4. D\n5-E', 5).ok &&
+     parseQuickExam('A B C D E', 5).key === 'ABCDE' &&
+     parseQuickExam('1a2b3c', 3).key === 'ABC');
+  ok('prova rápida: * é questão anulada e conta como resposta',
+     parseQuickExam('AB*DE', 5).ok && parseQuickExam('AB*DE', 5).key === 'AB*DE');
+  const incompleto = parseQuickExam('ABC', 5), sobrando = parseQuickExam('ABCDEA', 5);
+  ok('prova rápida: incompleto e sobrando são recusados com a conta certa',
+     !incompleto.ok && incompleto.found === 3 && incompleto.missing === 2 && incompleto.extra === 0 &&
+     !sobrando.ok && sobrando.found === 6 && sobrando.extra === 1 && sobrando.missing === 0,
+     JSON.stringify({ incompleto, sobrando }));
+  const invalida = parseQuickExam('ABFDE', 5);
+  ok('prova rápida: letra inválida (F-Z) avisa e não conta como resposta',
+     !invalida.ok && invalida.invalid.join(',') === 'F' && invalida.found === 4 &&
+     parseQuickExam('ABGZF', 5).invalid.join(',') === 'G,Z,F',
+     JSON.stringify(invalida));
+  ok('prova rápida: nº de questões inválido é recusado',
+     !parseQuickExam('ABCDE', 0).ok && !parseQuickExam('ABCDE', 91).ok &&
+     !parseQuickExam('ABCDE', 'x').ok && !parseQuickExam('ABCDE', '').ok &&
+     !parseQuickExam('ABCDE', 2.5).ok && parseQuickExam('ABCDE', 5).count === 5);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

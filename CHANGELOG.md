@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.15.0 - 2026-12-28
+
+- **Modo prova rápida** no topo do app: nome da prova (opcional), nº de questões (prontos 5/10/15/20/30 ou livre de 1 a 90), nota máxima (padrão 10) e **gabarito colado** em qualquer formato (`ABCDE`, `A B C`, `1-A 2-B`...; `*` = anulada). O contador ao vivo mostra "X de N respostas" e avisa se faltar, sobrar ou houver letra inválida (F–Z nunca some em silêncio).
+- **Começar prova rápida** pede confirmação resumindo nome/questões/nota/gabarito e só então aplica no **Dia 1** (nome, questões, nota máxima e gabarito), indo direto para a aba Corrigir. Folhas salvas não são apagadas — recalcular notas antigas segue a pergunta de sempre; Dia 2 e a ordem da prova B não mudam (com a prova B do Dia 1 ativa, o modo rápido pede para voltar à prova A antes). Núcleo de leitura intocado.
+
 ## v6.14.0 - 2026-12-28
 
 - **Chamada pela folha — presença e falta** em Notas & Análise: quem já tem folha corrigida nesta turma e prova entra como **presente**; quem está na lista da turma ativa e ainda não tem folha entra como **falta** (toque no nome para corrigir a folha dele). Nome é comparado sem acento/caixa, e folha com nome **fora da lista** aparece separada para conferir a digitação — nunca some. É a chamada pela entrega da folha, não substitui a chamada oficial.
