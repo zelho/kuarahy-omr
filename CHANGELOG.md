@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.12.0 - 2026-12-28
+
+- **Acessibilidade no topo do app**: botão **A Fonte** alterna fonte normal → grande → maior → normal (escala a tela toda) e botão **◐ Contraste** liga/desliga o **alto contraste** (texto, bordas e foco mais fortes, nos temas claro e escuro). A escolha fica salva neste aparelho e volta ao reabrir; preferência inválida volta ao padrão sem quebrar a tela.
+- Núcleo de leitura intocado.
+
 ## v6.11.0 - 2026-12-28
 
 - **Diagnóstico da foto completo e acionável** (robustez de leitura, equipe): quando a foto está ruim, o aviso lista **todos** os problemas de uma vez — desfocada, escura e/ou muito reflexo — e diz o que fazer em cada caso (segurar firme e esperar focar, aumentar a luz/lanterna sem sombra, inclinar o celular p/ tirar o brilho). Antes só o primeiro problema aparecia.

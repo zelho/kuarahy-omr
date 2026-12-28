@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.11.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.11.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.12.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.12.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -433,6 +433,24 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('um problema só não arrasta os outros',
      captureIssues({ sharp: 0.9, bright: 200, glare: 0.2 }).map(i => i.code).join() === 'glare' &&
      captureIssues({ sharp: 0.2, bright: 200, glare: 0 }).map(i => i.code).join() === 'blur');
+}
+
+// ---------- acessibilidade: fonte maior + alto contraste (funções puras) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'normalizeA11y'), extract(index, 'nextFontSize')].join('\n') +
+    '\nglobalThis.__a11y = { normalizeA11y, nextFontSize };', ctx);
+  const { normalizeA11y, nextFontSize } = ctx.__a11y;
+  ok('acessibilidade: padrão normal sem contraste p/ vazio/corrompido',
+     JSON.stringify(normalizeA11y(null)) === '{"font":"normal","contrast":false}' &&
+     JSON.stringify(normalizeA11y('{quebrado')) === '{"font":"normal","contrast":false}' &&
+     JSON.stringify(normalizeA11y(42)) === '{"font":"normal","contrast":false}');
+  ok('acessibilidade: aceita salvo válido e recusa fonte inventada',
+     JSON.stringify(normalizeA11y('{"font":"maior","contrast":true}')) === '{"font":"maior","contrast":true}' &&
+     JSON.stringify(normalizeA11y({ font: 'gigante', contrast: 'alto' })) === '{"font":"normal","contrast":true}');
+  ok('acessibilidade: fonte gira normal → grande → maior → normal',
+     nextFontSize('normal') === 'grande' && nextFontSize('grande') === 'maior' &&
+     nextFontSize('maior') === 'normal' && nextFontSize('qualquer') === 'normal');
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
