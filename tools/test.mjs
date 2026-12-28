@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.7.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.7.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.8.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.8.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -329,17 +329,36 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('recuperação lista abaixo do corte, menor primeiro, sem nota fora',
      got.below.map(r => r.name).join(',') === 'Davi,Beto' && got.total === 4 && got.pending === 1,
      JSON.stringify(got.below.map(r => r.name)));
-  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.7.0', date: '28/12/2026' });
+  const txt = ctx.__rec.recoveryText(got, { title: '9º ano · Simulado', version: '6.8.0', date: '28/12/2026' });
   ok('recuperação texto WhatsApp com corte, revisão e rodapé',
      txt.includes('*📚 Recuperação / segunda chamada — 9º ano · Simulado*') &&
      txt.includes('Nota abaixo de 7,0 · 2 de 4') &&
      txt.includes('1. Davi (9º B) — nota *3,5* (10/45)') &&
-     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.7.0 · 28/12/2026_'), txt);
+     txt.includes('⚠️ revisão') && txt.includes('_Kuarahy OMR v6.8.0 · 28/12/2026_'), txt);
   ok('recuperação corte inválido volta a 7 e ninguém abaixo celebra',
      ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 'x').cutoff === 7 &&
      ctx.__rec.recoveryText(ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 7), {})
        .includes('Ninguém abaixo do corte') &&
      ctx.__rec.buildRecoveryList(null, 99).cutoff === 10);
+}
+
+// ---------- gabarito suspeito (função pura) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(extract(index, 'suspectKeyOption') + '\nglobalThis.__sus = suspectKeyOption;', ctx);
+  const f = ctx.__sus;
+  const hit = f({ A: 1, B: 6, C: 2, D: 1, E: 0 }, 'A', 10);
+  ok('gabarito suspeito: melhores preferem outra alternativa',
+     hit && hit.option === 'B' && hit.count === 6 && hit.keyCount === 1 && hit.topN === 10,
+     JSON.stringify(hit));
+  ok('gabarito suspeito: gabarito preferido ou empate não alerta',
+     f({ A: 6, B: 2, C: 1, D: 1, E: 0 }, 'A', 10) === null &&
+     f({ A: 4, B: 4, C: 2, D: 0, E: 0 }, 'A', 10) === null);
+  ok('gabarito suspeito: amostra pequena, anulada e dispersão não alertam',
+     f({ A: 0, B: 3, C: 0, D: 0, E: 0 }, 'A', 3) === null &&
+     f({ A: 0, B: 9, C: 1, D: 0, E: 0 }, '*', 10) === null &&
+     f({ A: 2, B: 3, C: 3, D: 2, E: 0 }, 'A', 10) === null &&
+     f(null, 'A', 10) === null);
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

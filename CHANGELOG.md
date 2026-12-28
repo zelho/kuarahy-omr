@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.8.0 - 2026-12-28
+
+- **Alerta de gabarito suspeito** na Análise psicométrica: quando os melhores alunos (27% superiores) marcam outra alternativa mais que o gabarito (pelo menos 40% deles, grupo com 4+ alunos), a questão ganha alerta crítico "Possível gabarito errado — confira antes de lançar as notas" e um aviso no topo da análise lista as questões suspeitas (ou confirma que nenhuma foi encontrada). O alerta também sai no Excel/CSV da análise. Questão anulada nunca é suspeita.
+- Núcleo de leitura intocado.
+
 ## v6.7.0 - 2026-12-28
 
 - **Recuperação / segunda chamada** em Notas & Análise: lista quem ficou abaixo da nota de corte (ajustável, padrão 7,0), da menor para a maior nota, respeitando o filtro de turma; **Enviar lista**/**Copiar lista** gera texto pronto para WhatsApp/coordenação, com folha em revisão sinalizada. Aluno sem nota nunca entra como zero.
