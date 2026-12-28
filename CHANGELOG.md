@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## v6.19.0 - 2026-12-28
+
+- **Organização das abas e da primeira tela** (pedido do professor: a primeira aba estava poluída): agora são **4 abas** — **🏠 Início, 📷 Corrigir, 🔑 Gabarito, 📊 Notas** — logo abaixo de um cabeçalho compacto, sem precisar rolar para achar a navegação.
+- **Início limpo**: "O que você quer fazer?", ordem de uso (1 turma/prova → 2 gabarito → 3 corrigir), turma/prova, atalhos grandes para Corrigir/Gabarito/Notas e o resumo da turma. Prova rápida, turmas/lista de alunos, folha para imprimir, cronômetro e aparência/acessibilidade viraram **seções recolhidas** (toque para abrir) — nada foi removido.
+- **Corrigir** mostra só o essencial (Dia 1/Dia 2 + câmera); ajustes da foto e sensibilidade ficam recolhidos em "🛠️ Ajustes da foto". O seletor Dia 1/Dia 2 só aparece em Corrigir e Gabarito, onde ele é usado.
+- **Gabarito**: o gabarito do dia continua aberto; áreas, habilidades e prova B (opcionais) ficam recolhidos.
+- **Notas**: notas da turma primeiro (resumo, filtro, tabela e fila de revisão); exportar/imprimir, backup, ranking, recuperação, chamada, coordenação e análises ficam recolhidos em seções nomeadas. "Apagar tudo" saiu da fila de exportações e foi para Backup e segurança, com aviso. Núcleo de leitura intocado; nenhum dado muda de lugar no aparelho.
+
 ## v6.18.0 - 2026-12-28
 
 - **Espelhos da turma em lote (PDF)** em Notas & Análise: o botão **🖨️ Espelhos da turma (PDF)** imprime o espelho de respostas de todos os alunos de uma vez, **um por página**, em ordem alfabética e respeitando o filtro de turma — pronto para salvar como PDF e entregar/recortar para a turma sem abrir aluno por aluno.

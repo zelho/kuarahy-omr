@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.18.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.18.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.19.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.19.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -660,6 +660,39 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      lote.mirrors.map(m => m.rec.name + '/' + m.rec.className).join(',') === 'Ana/9A,Ana/9B,Zeca/9A' &&
      buildBatchMirrors([]).count === 0 && buildBatchMirrors(null).pending === 0,
      JSON.stringify(lote.mirrors.map(m => m.rec.name)));
+}
+
+// ---------- organização das abas (v6.19.0) ----------
+{
+  const tabs = [...index.matchAll(/role="tab"[^>]*data-tab="(\w+)"/g)].map(m => m[1]);
+  ok('abas: Início, Corrigir, Gabarito, Notas nesta ordem',
+     tabs.join(',') === 'home,scan,key,history', tabs.join(','));
+  ok('início é a aba aberta e Corrigir não nasce ativa',
+     index.includes('id="tab-home" class="panel active"') &&
+     index.includes('id="tab-scan" class="panel"'));
+  const home = index.slice(index.indexOf('id="tab-home"'), index.indexOf('id="tab-scan"'));
+  ok('início: turma/prova e atalhos antes das ferramentas recolhidas',
+     home.indexOf('classNameInput') < home.indexOf('shortcut-grid') &&
+     home.indexOf('shortcut-grid') < home.indexOf('Prova rápida') &&
+     (home.match(/<details class="tool-card">/g) || []).length === 5);
+  ok('seletor de dia nasce escondido e só aparece em Corrigir/Gabarito',
+     index.includes('id="daySwitcher" hidden') &&
+     index.includes("ds.hidden = !(tab === 'scan' || tab === 'key')") &&
+     index.includes("['home', 'scan', 'key', 'history']"));
+  const hist = index.slice(index.indexOf('id="tab-history"'), index.indexOf('id="printReport"'));
+  ok('notas: tabela antes de exportar/backup/análises recolhidos',
+     hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
+     hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
+     hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
+     (hist.match(/<details class="tool-card">/g) || []).length === 10);
+  ok('câmera não liga sozinha na tela de Início',
+     index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
+  ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
+     index.includes('id="orderBSummary"') && index.includes('prova B ativa no Dia') &&
+     index.includes('id="photoAdjustSummary"') && index.includes('edição(ões) manual(is)'));
+  const ids = [...index.matchAll(/\bid="([A-Za-z][\w-]*)"/g)].map(m => m[1]);
+  ok('sem id duplicado depois da reorganização', new Set(ids).size === ids.length,
+     ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
