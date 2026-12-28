@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.24.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.24.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.25.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.25.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 13);
+     (hist.match(/<details class="tool-card">/g) || []).length === 14);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -995,6 +995,75 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('data-act="shareAnnulSim"') && index.includes('data-act="copyAnnulSim"') &&
      index.includes('simulateAnnul:') && index.includes('shareAnnulSim:') &&
      index.includes('copyAnnulSim:') && index.includes('refreshAnnulSim();'));
+}
+
+// ---------- quantos acertos faltam para o corte (v6.25.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'reportFooter'), extract(index, 'buildMissingHits'),
+    extract(index, 'missingHitsText')].join('\n') +
+    '\nglobalThis.__missing = { buildMissingHits, missingHitsText };', ctx);
+  const { buildMissingHits, missingHitsText } = ctx.__missing;
+  const day = (ans, opts = {}) => ({ activeCount: opts.act || 10,
+    maxGrade: opts.max || 10, grade: 0, hits: 0,
+    answers: ans.padEnd(90, '-'), key: (opts.key || 'A'.repeat(10)).padEnd(90, 'A') });
+  const rec = (name, days, opts = {}) => ({ name, className: opts.className || '9A',
+    examName: 'Prova 1', reviewPending: !!opts.pending, days,
+    answers: days.map(d => d ? d.answers : '-'.repeat(90)).join(''),
+    key: days.map(d => d ? d.key : 'A'.repeat(90)).join('') });
+  const recs = [
+    rec('Perto', [day('AAAAAABBBB'), null]),          // 6,0 -> falta 1 acerto p/ 7
+    rec('Longe', [day('AAABBBBBBB'), null], { pending: true }), // 3,0 -> faltam 4
+    rec('Acima', [day('AAAAAAAAAB'), null]),          // 9,0 já atingiu
+    rec('AnuladaConta', [day('BBBBBBBBBB', { key: '*AAAAAAAAA' }), null]), // anulada = ponto: 1,0 -> faltam 6
+  ];
+  const before = JSON.stringify(recs);
+  const got = buildMissingHits(recs, 7);
+  ok('faltam: mínimo exato por aluno, do mais perto p/ o mais longe, acima fora da lista',
+     got.total === 4 && got.above === 1 && got.rows.length === 3 &&
+     got.rows[0].name === 'Perto' && got.rows[0].needed === 1 && got.rows[0].gradeAfter === 7 &&
+     got.rows[1].name === 'Longe' && got.rows[1].needed === 4 && got.rows[1].gradeAfter === 7 &&
+     got.rows[2].name === 'AnuladaConta' && got.rows[2].grade === 1 && got.rows[2].needed === 6 &&
+     got.pending === 1 && JSON.stringify(recs) === before,
+     JSON.stringify(got));
+  // dois dias, escalas iguais: final = média dos dias; acerto vale igual nos dois
+  const two = [rec('DoisDias', [day('AAAAABBBBB'), day('AAAAAAABBB')])]; // 5 e 7 -> 6,0; +2 acertos -> 7
+  const got2 = buildMissingHits(two, 7);
+  ok('faltam: dois dias combinam como no app (média) e distribuição soma o mínimo',
+     got2.rows.length === 1 && got2.rows[0].grade === 6 && got2.rows[0].needed === 2 &&
+     got2.rows[0].gradeAfter === 7 &&
+     got2.rows[0].split.reduce((n, x) => n + x.extra, 0) === 2,
+     JSON.stringify(got2));
+  // escalas diferentes: ponderado pelas questões; acerto no Dia 2 vale mais
+  const weighted = [rec('Ponderado', [day('AAAAABBBBB'), day('B'.repeat(30), { act: 30, max: 100, key: 'A'.repeat(30) })])];
+  const gotW = buildMissingHits(weighted, 7); // final 1,25; 3 acertos no Dia 2 -> 8,75 (2 nao bastam: 6,25)
+  ok('faltam: escalas diferentes ponderam e preferem o dia em que o acerto vale mais',
+     gotW.rows.length === 1 && gotW.rows[0].grade === 1.25 && gotW.rows[0].needed === 3 &&
+     gotW.rows[0].gradeAfter === 8.75 &&
+     gotW.rows[0].split.length === 1 && gotW.rows[0].split[0].day === 2 && gotW.rows[0].split[0].extra === 3,
+     JSON.stringify(gotW));
+  // impossível: corte acima da nota máxima do dia
+  const impossible = [rec('SemChance', [day('BBBBBBBBBB', { max: 5 }), null])];
+  const gotI = buildMissingHits(impossible, 7);
+  ok('faltam: nem acertando tudo atinge o corte -> needed null sinalizado',
+     gotI.rows.length === 1 && gotI.rows[0].needed === null && gotI.impossible === 1,
+     JSON.stringify(gotI));
+  // sem detalhe válido (gabarito inválido) não é estimado; corte inválido vira 7
+  const bad = [rec('SemDetalhe', [day('BBBBBBBBBB', { key: 'ZAAAAAAAAA' }), null])];
+  const gotB = buildMissingHits(bad, 'x');
+  ok('faltam: folha sem gabarito válido não é estimada; corte inválido usa 7',
+     gotB.cutoff === 7 && gotB.semDetalhe === 1 && gotB.rows.length === 0,
+     JSON.stringify(gotB));
+  const txt = missingHitsText(got, { title: '9A · Prova 1', version: '6.25.0', date: '28/12/2026' });
+  ok('faltam: texto de envio com faltam/nota resultante/revisão e aviso de referência',
+     txt.includes('*🎯 Quantos acertos faltam para o corte — 9A · Prova 1*') &&
+     txt.includes('1. Perto (9A) — nota *6,00* · faltam *1 acerto* → 7,00') &&
+     txt.includes('faltam *4 acertos*') && txt.includes('⚠️ revisão') &&
+     txt.includes('nada foi alterado') && txt.includes('v6.25.0'), txt);
+  ok('faltam ligado na aba Notas (accordion, lista, render e botões)',
+     index.includes('id="missingList"') && index.includes('data-act="shareMissing"') &&
+     index.includes('data-act="copyMissing"') && index.includes('shareMissing:') &&
+     index.includes('copyMissing:') && index.includes('renderMissingHits();'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

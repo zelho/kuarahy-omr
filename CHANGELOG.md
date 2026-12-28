@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.25.0 - 2026-12-28
+
+- **🎯 Quantos acertos faltam para o corte** em Notas: para cada aluno abaixo da **nota de corte da recuperação**, quantos **acertos a mais** (erro/branco/dupla virando acerto nos dias já corrigidos) seriam necessários para atingir o corte — do mais perto para o mais longe, com resumo de quantos estão a 1, 2 ou 3 acertos e a nota que resultaria. Respeita o **filtro de turma**.
+- A conta usa a **mesma fórmula do app** por dia (nota do dia = acertos/questões ativas × nota máxima; final = média dos dias, ou ponderada pelas questões quando as escalas diferem), incluindo a **melhor distribuição entre Dia 1 e Dia 2** quando os dois já foram corrigidos. Quem nem acertando tudo o que errou atinge o corte aparece sinalizado; folha sem detalhe por dia não é estimada. É só referência: **nada é alterado** nas folhas nem nas notas. Enviar/copiar leva nome e nota (confira o destinatário). Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.24.0 - 2026-12-28
 
 - **🧪 Simular anulação de questão** em Notas: escolha **Dia 1 ou 2** e o **número da questão no dia** e toque em **Simular** para ver a prévia do que aconteceria se ela fosse anulada — **sem alterar gabarito, folhas nem notas salvas**. Respeita o **filtro de turma** e usa a **nota de corte da recuperação**.
