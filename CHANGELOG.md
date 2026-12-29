@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.32.0 - 2026-12-29
+
+- **⚖️ Equilíbrio do gabarito** em Notas: conferência do **gabarito atual salvo neste aparelho**, por dia definido e questões ativas daquele dia — quantas respostas caem em cada letra **A–E** (contagem e %), quantas questões estão **anuladas** (fora da conta das letras), quais letras **nunca aparecem** e **sequências de 4 ou mais respostas iguais** seguidas, com a questão onde cada sequência começa. Mostra também a **prova ativa (A ou B)** de cada dia. Não depende de folhas salvas nem do filtro de turma e é só leitura: **nada é alterado** no gabarito, nas folhas nem nas notas.
+- Veredito com limiares ditos na tela: gabarito equilibrado fica perto de **20% por letra**; **desequilibrado** é letra acima de **35%** com 10 ou mais questões válidas, letra ausente com 15 ou mais válidas ou sequência de **5+**; **atenção** é letra acima de 30%, letra ausente ou sequência de 4. Prova curta (menos de 10 válidas) mostra só a contagem, sem julgar. Dia **sem gabarito definido nunca entra** na conta (o padrão guardado não vira gabarito). Enviar/copiar gera o texto para WhatsApp com **só o gabarito em números, sem nome de aluno**. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.31.0 - 2026-12-29
 
 - **🧭 Discriminação das questões — índice D** em Notas: resumo direto de quais questões separam quem sabe de quem não sabe. Para cada questão ativa, o **D** compara o % de acerto dos **27% de maiores notas** com o dos **27% de menores notas**, com grupos formados por dia e por **turma+prova** (sem misturar gabaritos). Mostra quantas questões discriminam **bem (D de 0,30 ou mais)**, quantas são **fracas (entre 0 e 0,30)** e quantas são **negativas (D abaixo de 0)** — estas pedem **conferir o gabarito ou a questão** — e lista as **10 piores primeiro**, com dia, gabarito, habilidade/tema (se cadastrado), % de acerto geral e o D. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas, nas notas nem no gabarito.

@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.31.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.31.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.32.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.32.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 19);
+     (hist.match(/<details class="tool-card">/g) || []).length === 20);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1461,6 +1461,63 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('id="discriminationList"') && index.includes('data-act="shareDiscrimination"') &&
      index.includes('data-act="copyDiscrimination"') && index.includes('shareDiscrimination:') &&
      index.includes('copyDiscrimination:') && index.includes('renderDiscrimination();'));
+}
+
+// ---------- equilíbrio do gabarito (v6.32.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
+    extract(index, 'reportFooter'), extract(index, 'buildKeyBalance'),
+    extract(index, 'keyBalanceText')].join('\n') +
+    '\nglobalThis.__kb = { buildKeyBalance, keyBalanceText };', ctx);
+  const { buildKeyBalance, keyBalanceText } = ctx.__kb;
+  // Dia 1: 20 válidas, 4 de cada letra (equilibrado) + 1 anulada fora da conta;
+  // Dia 2 não definido nunca entra, mesmo com o padrão A guardado
+  const bal = buildKeyBalance('ABCDE'.repeat(4) + '*' + 'A'.repeat(69),
+    { dayCounts: [21, 90], keyDefined: [true, false], keyVersion: ['A', 'A'] });
+  ok('equilíbrio: 20% por letra é equilibrado, anulada fora, dia não definido fora',
+     bal.days.length === 1 && bal.verdict === 'equilibrado' && bal.days[0].valid === 20 &&
+     bal.days[0].annulled === 1 && bal.days[0].letters.every(x => x.n === 4 && x.pct === 20) &&
+     bal.days[0].expected === 4 && bal.days[0].missing.length === 0 && bal.days[0].runs.length === 0,
+     JSON.stringify(bal));
+  // desequilibrado: A domina (8/20 = 40%), E ausente com 15+ válidas e
+  // sequência de 5 A's a partir da Q1; Dia 2 (prova B) equilibrado não salva o geral
+  const skewKey = 'AAAAA' + 'BCD'.repeat(3) + 'AAA' + 'BCD' + 'A'.repeat(70) + 'ABCDE'.repeat(2) + 'A'.repeat(80);
+  const skew = buildKeyBalance(skewKey,
+    { dayCounts: [20, 10], keyDefined: [true, true], keyVersion: ['A', 'B'] });
+  ok('equilíbrio: letra dominante, ausente e sequência de 5 acendem desequilibrado',
+     skew.verdict === 'desequilibrado' && skew.days[0].verdict === 'desequilibrado' &&
+     skew.days[0].top.letter === 'A' && skew.days[0].top.n === 8 &&
+     skew.days[0].missing.join() === 'E' &&
+     skew.days[0].runs.length === 1 && skew.days[0].runs[0].start === 1 && skew.days[0].runs[0].length === 5 &&
+     skew.days[1].version === 'B' && skew.days[1].verdict === 'equilibrado',
+     JSON.stringify(skew.days.map(d => [d.verdict, d.top, d.missing, d.runs])));
+  const txt = keyBalanceText(skew, { title: '9A · Prova 1', version: '6.32.0', date: '29/12/2026' });
+  ok('equilíbrio: texto com veredito, contagens, alertas e sem nome de aluno',
+     txt.includes('Equilíbrio do gabarito — 9A · Prova 1') && txt.includes('desequilibrado') &&
+     txt.includes('A: 8 (40,0%)') && txt.includes('nunca aparece(m): E') &&
+     txt.includes('5× A a partir da Q1') && txt.includes('(prova B)') &&
+     txt.includes('sem nome de aluno') && txt.includes('v6.32.0'), txt);
+  // atenção: sequência de 4 sem dominância; prova curta não julga; anulada quebra sequência
+  const att = buildKeyBalance('AAAABCDABCDABCDABCDE' + 'A'.repeat(70),
+    { dayCounts: [20, 90], keyDefined: [true, false] });
+  const short = buildKeyBalance('AAAAA' + 'A'.repeat(85),
+    { dayCounts: [5, 90], keyDefined: [true, false] });
+  const broken = buildKeyBalance('AAA*AAA' + 'BCDE'.repeat(3) + 'B' + 'A'.repeat(70),
+    { dayCounts: [20, 90], keyDefined: [true, false] });
+  ok('equilíbrio: sequência de 4 é atenção, prova curta não julga, anulada quebra sequência',
+     att.days[0].verdict === 'atenção' && att.days[0].runs[0].length === 4 &&
+     short.days[0].verdict === 'curta' &&
+     broken.days[0].runs.length === 0 && broken.days[0].annulled === 1,
+     JSON.stringify([att.days[0].verdict, short.days[0].verdict, broken.days[0].runs]));
+  const empty = buildKeyBalance('A'.repeat(180), { dayCounts: [90, 90], keyDefined: [false, false] });
+  ok('equilíbrio: sem gabarito definido avisa sem fingir conferência',
+     empty.days.length === 0 && empty.verdict === null &&
+     keyBalanceText(empty, { version: '6.32.0' }).includes('Nenhum gabarito definido'));
+  ok('equilíbrio: ligado na aba Notas (card, render e ações)',
+     index.includes('id="keyBalanceList"') && index.includes('data-act="shareKeyBalance"') &&
+     index.includes('data-act="copyKeyBalance"') && index.includes('shareKeyBalance:') &&
+     index.includes('copyKeyBalance:') && index.includes('renderKeyBalance();'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
