@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.29.0 - 2026-12-28
+
+- **📊 Faixas de nota — distribuição da turma** em Notas: quantas notas caem em cada faixa da escala (abaixo de 40%, 40–60%, 60–80%, 80–90% e 90% ou mais), com barra por faixa, média, mediana, quartis Q1/Q3, menor/maior nota, faixa mais cheia e quantos estão acima/abaixo da **nota de corte da recuperação**. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.
+- Folha **sem nota nunca vira zero** — fica fora da distribuição e é avisada; folha aguardando revisão é sinalizada. A escala acompanha a nota máxima configurada (não fica presa em 10) e nota acima da escala cai na faixa de cima. Enviar/copiar gera o texto para WhatsApp com **só os números da turma, sem nome de aluno**. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.28.0 - 2026-12-28
 
 - **⚪ Brancos e duplas por aluno** em Notas: comportamento de prova de cada folha salva — quantas questões ficaram **em branco** e quantas tiveram **dupla marcação** nas questões ativas dos dias corrigidos, com resumo da turma (% de brancos e de duplas), ordenado de quem mais deixou branco/dupla para quem menos deixou. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.

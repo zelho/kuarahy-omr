@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.28.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.28.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.29.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.29.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 16);
+     (hist.match(/<details class="tool-card">/g) || []).length === 17);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1246,6 +1246,62 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('id="blankDoubleList"') && index.includes('data-act="shareBlankDouble"') &&
      index.includes('data-act="copyBlankDouble"') && index.includes('shareBlankDouble:') &&
      index.includes('copyBlankDouble:') && index.includes('renderBlankDouble();'));
+}
+
+
+// ---------- faixas de nota (v6.29.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
+    extract(index, 'reportFooter'), extract(index, 'buildGradeBands'),
+    extract(index, 'gradeBandsText')].join('\n') +
+    '\nglobalThis.__gb = { buildGradeBands, gradeBandsText };', ctx);
+  const { buildGradeBands, gradeBandsText } = ctx.__gb;
+  const rec = (grade, extra = {}) => ({ name: extra.name || 'Aluno Secreto', grade,
+    reviewPending: !!extra.pending });
+  const grades = [0, 3.9, 4, 5.9, 6, 7.9, 8, 8.9, 9, 10];
+  const recs = [...grades.map((g, i) => rec(g, { pending: i === 0 })),
+    rec(null), rec(''), rec('x'), null];
+  const before = JSON.stringify(recs);
+  const got = buildGradeBands(recs, 7, 10);
+  ok('faixas: fronteiras 4/6/8/9 sobem de faixa e cada faixa conta 2 (20%)',
+     got.count === 10 && got.bands.map(b => b.count).join() === '2,2,2,2,2' &&
+     got.bands.every(b => Math.abs(b.pct - 20) < 1e-9) &&
+     got.bands[0].label === 'Abaixo de 4' && got.bands[4].label === '9 ou mais',
+     JSON.stringify(got.bands));
+  ok('faixas: média/mediana/quartis/min/max e acima do corte exatos',
+     Math.abs(got.avg - 6.36) < 1e-9 && Math.abs(got.median - 6.95) < 1e-9 &&
+     Math.abs(got.q1 - 4.475) < 1e-9 && Math.abs(got.q3 - 8.675) < 1e-9 &&
+     Math.abs(got.iqr - 4.2) < 1e-9 && got.min === 0 && got.max === 10 &&
+     got.above === 5 && got.below === 5 && got.pctAbove === 50,
+     JSON.stringify(got));
+  ok('faixas: sem nota nunca vira zero, revisão sinalizada, nada alterado',
+     got.noGrade === 3 && got.pending === 1 && JSON.stringify(recs) === before,
+     JSON.stringify({ noGrade: got.noGrade, pending: got.pending }));
+  const txt = gradeBandsText(got, { title: '9A · Prova 1', version: '6.29.0', date: '28/12/2026' });
+  ok('faixas: texto só com números, sem nome de aluno, com avisos',
+     txt.includes('Faixas de nota — 9A · Prova 1') && txt.includes('Acima do corte 7,0: 5 (50,0%)') &&
+     txt.includes('• 6 a menos de 8: 2 (20,0%)') && txt.includes('Faixa mais cheia: Abaixo de 4') &&
+     txt.includes('aguardando revisão') && txt.includes('sem nota não entraram') &&
+     txt.includes('sem nome de aluno') && !txt.includes('Aluno Secreto') && txt.includes('v6.29.0'), txt);
+  // escala diferente de 10, nota acima da escala e corte fora da escala
+  const big = buildGradeBands([rec(39), rec(40), rec(90), rec(110)], 70, 100);
+  const clamped = buildGradeBands([rec(5)], 999, 10);
+  const fallback = buildGradeBands([rec(5)], 'x', 0);
+  ok('faixas: escala 100, nota acima da escala na faixa de cima, corte limitado',
+     big.bands.map(b => b.count).join() === '1,1,0,0,2' && big.above === 2 &&
+     big.bands[0].label === 'Abaixo de 40' && clamped.cutoff === 10 &&
+     fallback.scale === 10 && fallback.cutoff === 7,
+     JSON.stringify({ big: big.bands, clamped: clamped.cutoff, fallback }));
+  const empty = buildGradeBands([rec(null)], 7, 10);
+  ok('faixas: vazio avisa sem fingir distribuição',
+     empty.count === 0 && empty.median === null && empty.topBand === null &&
+     gradeBandsText(empty, { version: '6.29.0' }).includes('Nenhuma nota salva') &&
+     gradeBandsText(empty, { version: '6.29.0' }).includes('nunca vira zero'));
+  ok('faixas: ligado na aba Notas (card, render e ações)',
+     index.includes('id="gradeBandsList"') && index.includes('data-act="shareGradeBands"') &&
+     index.includes('data-act="copyGradeBands"') && index.includes('shareGradeBands:') &&
+     index.includes('copyGradeBands:') && index.includes('renderGradeBands();'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
