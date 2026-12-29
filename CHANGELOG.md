@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.27.0 - 2026-12-28
+
+- **✅ Conferência final antes de lançar** em Notas (logo antes de Exportar e imprimir): diagnóstico das folhas salvas antes de lançar notas ou exportar, com veredito no topo — **pronto para lançar** ou quantos **pontos para conferir**. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.
+- Pontos conferidos, cada um com contagem e nomes (até 10 + "e mais N"): folhas **aguardando revisão**; **possíveis duplicatas** (mesmo aluno, turma e prova corrigido mais de uma vez — mostra quantas e qual vale, a **mais recente**, com nota e data; lançar/exportar leva todas, então apague as antigas se foi recorreção); folhas **sem nota** (nota ausente nunca vira zero); e, havendo **lista da turma ativa**, quem está na lista **sem folha** na prova atual e folha com **nome fora da lista** (possível erro de digitação, comparado sem acento/caixa). Sem lista aplicável (ou filtro em outra turma), essa parte é omitida e o app avisa.
+- Botões de enviar/copiar geram o texto da conferência para WhatsApp — leva os nomes, então **confira o destinatário**. Correção de colisão: o botão **Copiar quem falta** (lista da turma) e o **Copiar lista** (acertos que faltam) dividiam a mesma ação interna e um sobrescrevia o outro; agora cada um copia a sua lista. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.26.0 - 2026-12-28
 
 - **Estabilização** (pedido do professor: testar recursos, folhas impressas e funções antes de continuar a maratona). Auditoria estrutural nova nos testes: todo botão `data-act` tem ação ligada, sem ID duplicado e toda referência de elemento existe.

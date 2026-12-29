@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.26.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.26.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.27.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.27.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 14);
+     (hist.match(/<details class="tool-card">/g) || []).length === 15);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1106,6 +1106,103 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      plan.groups.length === 2 && plan.groups[0].examName === 'P2' && plan.groups[0].items[0].key === 'B' &&
      plan.groups[1].items[0].key === 'A' && planTxt.includes('9A · P2') && planTxt.includes('9A · P1'),
      JSON.stringify(plan.groups.map(g => [g.examName, g.items[0] && g.items[0].key])));
+}
+
+// ---------- conferência final antes de lançar (v6.27.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'normalizeNameKey'), extract(index, 'reportFooter'),
+    extract(index, 'buildFinalCheck'), extract(index, 'finalCheckText')].join('\n') +
+    '\nglobalThis.__final = { buildFinalCheck, finalCheckText };', ctx);
+  const { buildFinalCheck, finalCheckText } = ctx.__final;
+  const rec = (name, opts = {}) => ({ name, className: opts.className ?? '9A',
+    examName: opts.examName ?? 'Prova 1', grade: 'grade' in opts ? opts.grade : 8,
+    reviewPending: !!opts.pending, savedAt: opts.savedAt || '2026-06-10T12:00:00Z' });
+  const roster = { students: [{ name: 'Ana' }, { name: 'Bruno' }, { name: 'Carla' }],
+    className: '9A', examName: 'Prova 1' };
+  // tudo ok: pronto para lançar
+  const okGot = buildFinalCheck([rec('Ana'), rec('Bruno', { grade: 0 }), rec('Carla', { grade: 10 })], roster);
+  ok('conferência: tudo certo -> pronto, zero pontos (nota 0 é nota, não ausência)',
+     okGot.ready && okGot.issueCount === 0 && okGot.total === 3 &&
+     okGot.missingStudents.length === 0 && okGot.offRoster.length === 0,
+     JSON.stringify(okGot));
+  // sem folha: sem lista não inventa ponto; com lista, todos sem folha
+  const empty = buildFinalCheck([], null);
+  const emptyRoster = buildFinalCheck(null, roster);
+  ok('conferência: sem folha não é "pronto"; com lista, lista inteira sem folha',
+     empty.total === 0 && !empty.ready && empty.issueCount === 0 &&
+     empty.missingStudents === null && emptyRoster.missingStudents.length === 3 &&
+     emptyRoster.issueCount === 3 && !emptyRoster.ready,
+     JSON.stringify({ empty, emptyRoster }));
+  // duplicata: mesmo aluno+turma+prova (caixa/acento não escondem); outra prova/turma não
+  const dupRecs = [
+    rec('Ana', { grade: 5, savedAt: '2026-06-08T12:00:00Z' }),
+    rec('ANA ', { grade: 8, savedAt: '2026-06-10T12:00:00Z' }),
+    rec('Ana', { grade: 6, savedAt: '2026-06-09T12:00:00Z' }),
+    rec('Ana', { examName: 'Prova 2' }), rec('Ana', { className: '9B' }), rec('Bruno'),
+  ];
+  const before = JSON.stringify(dupRecs);
+  const dup = buildFinalCheck(dupRecs, null);
+  ok('conferência: duplicata conta as folhas e vale a mais recente (nota/data), sem alterar nada',
+     dup.duplicates.length === 1 && dup.duplicates[0].count === 3 &&
+     dup.duplicates[0].latestGrade === 8 &&
+     dup.duplicates[0].latestTs === Date.parse('2026-06-10T12:00:00Z') &&
+     JSON.stringify(dupRecs) === before,
+     JSON.stringify(dup.duplicates));
+  // empate de data: a última salva na lista vale
+  const tie = buildFinalCheck([rec('Ana', { grade: 5 }), rec('Ana', { grade: 9 })], null);
+  ok('conferência: duplicata com mesma data vale a última da lista',
+     tie.duplicates[0].latestGrade === 9, JSON.stringify(tie.duplicates));
+  // sem nota: null, '', ausente e texto contam; 0 não
+  const noGrade = buildFinalCheck([
+    rec('A', { grade: null }), rec('B', { grade: '' }), rec('C', { grade: undefined }),
+    rec('D', { grade: 'x' }), rec('E', { grade: 0 }), rec('F', { grade: '7.5' }),
+  ], null);
+  ok('conferência: sem nota pega null/""/ausente/inválida e nunca trata 0 como ausência',
+     noGrade.noGrade.map(x => x.name).join() === 'A,B,C,D' && noGrade.issueCount === 4,
+     JSON.stringify(noGrade.noGrade));
+  // revisão + lista: sem folha, fora da lista e escopo turma+prova
+  const mixed = buildFinalCheck([
+    rec('Ana', { pending: true }), rec('Bruno', { examName: 'Prova 2' }),
+    rec('Davi', { pending: true }), rec('Carla', { className: '9B' }),
+  ], roster);
+  ok('conferência: revisão, aluno da lista sem folha (escopo prova/turma) e nome fora da lista',
+     mixed.review.map(x => x.name).join() === 'Ana,Davi' &&
+     mixed.missingStudents.join() === 'Bruno,Carla' &&
+     mixed.offRoster.length === 1 && mixed.offRoster[0].name === 'Davi' &&
+     mixed.offRoster[0].reviewPending && mixed.issueCount === 5 && !mixed.ready,
+     JSON.stringify(mixed));
+  // sem lista aplicável: seção omitida (null), texto avisa em vez de fingir conferido
+  const noRosterTxt = finalCheckText(buildFinalCheck([rec('Ana')], null),
+    { title: '9A · Prova 1', version: '6.27.0', date: '28/12/2026' });
+  ok('conferência: sem lista a parte da lista é omitida e o texto diz que não conferiu',
+     noRosterTxt.includes('Lista da turma não conferida') &&
+     noRosterTxt.includes('Pronto para lançar') && noRosterTxt.includes('v6.27.0'),
+     noRosterTxt);
+  // texto completo + teto de 10 nomes por seção
+  const many = buildFinalCheck(Array.from({ length: 12 }, (_, i) =>
+    rec('Aluno ' + String(i + 1).padStart(2, '0'), { pending: true })), null);
+  const manyTxt = finalCheckText(many, { version: '6.27.0', date: '28/12/2026' });
+  const dupTxt = finalCheckText(dup, { title: '9A · Prova 1', version: '6.27.0', date: '28/12/2026' });
+  ok('conferência: texto com veredito, contagem, teto de 10 + "e mais N" e duplicata explicada',
+     manyTxt.includes('12 pontos para conferir') && manyTxt.includes('Aguardando revisão (12)') &&
+     manyTxt.includes('… e mais 2') && !manyTxt.includes('Aluno 11') &&
+     dupTxt.includes('1 ponto para conferir') &&
+     dupTxt.includes('3 folhas — vale a mais recente (nota 8,00') &&
+     dupTxt.includes('nada foi alterado'),
+     manyTxt + '\n---\n' + dupTxt);
+  ok('conferência: texto sem folha salva avisa e não diz pronto',
+     finalCheckText(empty, { version: '6.27.0' }).includes('Nenhuma folha salva para conferir.'));
+  // ligação na aba Notas + nenhuma ação interna duplicada (colisão copyMissing)
+  const block = index.slice(index.indexOf('const ACTIONS = {'), index.indexOf('\n};', index.indexOf('const ACTIONS = {')));
+  const keys = [...block.matchAll(/^\s{2}(\w+)[:,]/gm)].map(m => m[1]);
+  ok('conferência ligada na aba Notas e ACTIONS sem chave duplicada',
+     index.includes('id="finalCheckList"') && index.includes('data-act="shareFinalCheck"') &&
+     index.includes('data-act="copyFinalCheck"') && index.includes('shareFinalCheck:') &&
+     index.includes('copyFinalCheck:') && index.includes('renderFinalCheck();') &&
+     index.includes('data-act="copyRosterMissing"') && index.includes('copyRosterMissing:') &&
+     new Set(keys).size === keys.length,
+     keys.filter((k, i) => keys.indexOf(k) !== i).join(','));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
