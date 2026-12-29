@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.29.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.29.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.30.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.30.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 17);
+     (hist.match(/<details class="tool-card">/g) || []).length === 18);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1303,6 +1303,57 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('data-act="copyGradeBands"') && index.includes('shareGradeBands:') &&
      index.includes('copyGradeBands:') && index.includes('renderGradeBands();'));
 }
+
+// ---------- Dia 1 x Dia 2 (v6.30.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
+    extract(index, 'reportFooter'), extract(index, 'buildDayCompare'),
+    extract(index, 'dayCompareText')].join('\n') +
+    '\nglobalThis.__dc = { buildDayCompare, dayCompareText };', ctx);
+  const { buildDayCompare, dayCompareText } = ctx.__dc;
+  const day = (hits, activeCount) => ({ hits, activeCount });
+  const recs = [
+    { name: 'Ana', className: '9A', days: [day(45, 90), day(72, 90)] },   // 50 -> 80 (+30)
+    { name: 'Beto', className: '9A', days: [day(80, 100), day(30, 50)], reviewPending: true }, // 80 -> 60 (-20)
+    { name: 'Cida', className: '9A', days: [day(60, 100), day(63, 100)] }, // 60 -> 63 estável
+    { name: 'Davi', className: '9A', days: [day(10, 20), null] },          // só Dia 1
+    { name: 'Eva', className: '9A', days: [null, day(5, 10)] },            // só Dia 2
+    { name: 'Fabi', className: '9A', days: [null, null] },                 // sem detalhe
+    { name: 'Gabi', className: '9A', days: [day('', 90), day('x', 90)] },  // inválido = sem dia
+    null
+  ];
+  const before = JSON.stringify(recs);
+  const got = buildDayCompare(recs);
+  ok('dia1xdia2: contagens por dia, só um dia e sem detalhe',
+     got.count1 === 4 && got.count2 === 4 && got.both === 3 && got.only1 === 1 &&
+     got.only2 === 1 && got.none === 2 && got.pending === 1, JSON.stringify(got));
+  ok('dia1xdia2: médias por % de acerto e variação média exatas',
+     Math.abs(got.avg1 - (50 + 80 + 60 + 50) / 4) < 1e-9 &&
+     Math.abs(got.avg2 - (80 + 60 + 63 + 50) / 4) < 1e-9 &&
+     Math.abs(got.avgBoth1 - 190 / 3) < 1e-9 && Math.abs(got.avgBoth2 - 203 / 3) < 1e-9 &&
+     Math.abs(got.avgDelta - 13 / 3) < 1e-9, JSON.stringify(got));
+  ok('dia1xdia2: subiu/estável/caiu no limiar de 5 p.p. e maiores alta/queda',
+     got.improved === 1 && got.stable === 1 && got.declined === 1 &&
+     got.topRise[0].name === 'Ana' && got.topDrop[0].name === 'Beto' &&
+     JSON.stringify(recs) === before, JSON.stringify(got.rows));
+  const txt = dayCompareText(got, { title: '9A · Prova 1', version: '6.30.0', date: '29/12/2026' });
+  ok('dia1xdia2: texto com médias, altas/quedas e avisos',
+     txt.includes('Dia 1 × Dia 2 — 9A · Prova 1') && txt.includes('Com os dois dias: 3') &&
+     txt.includes('Ana: 50,0% → 80,0% (+30,0 p.p.)') && txt.includes('Beto: 80,0% → 60,0% (-20,0 p.p.)') &&
+     txt.includes('nunca vira zero') && txt.includes('aguardando revisão') &&
+     txt.includes('Confira o destinatário') && txt.includes('v6.30.0'), txt);
+  const oneDay = buildDayCompare([{ name: 'Ana', days: [day(9, 10), null] }]);
+  const empty = buildDayCompare([]);
+  ok('dia1xdia2: um dia só e vazio avisam sem fingir comparação',
+     oneDay.both === 0 && dayCompareText(oneDay, { version: '6.30.0' }).includes('Nenhum aluno tem os dois dias') &&
+     empty.count1 === 0 && dayCompareText(empty, { version: '6.30.0' }).includes('Nenhum dia corrigido'));
+  ok('dia1xdia2: ligado na aba Notas (card, render e ações)',
+     index.includes('id="dayCompareList"') && index.includes('data-act="shareDayCompare"') &&
+     index.includes('data-act="copyDayCompare"') && index.includes('shareDayCompare:') &&
+     index.includes('copyDayCompare:') && index.includes('renderDayCompare();'));
+}
+
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);
