@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.27.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.27.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.28.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.28.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 15);
+     (hist.match(/<details class="tool-card">/g) || []).length === 16);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1203,6 +1203,49 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('data-act="copyRosterMissing"') && index.includes('copyRosterMissing:') &&
      new Set(keys).size === keys.length,
      keys.filter((k, i) => keys.indexOf(k) !== i).join(','));
+}
+
+// ---------- brancos e duplas por aluno (v6.28.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
+    extract(index, 'reportFooter'), extract(index, 'buildBlankDouble'),
+    extract(index, 'blankDoubleText')].join('\n') +
+    '\nglobalThis.__bd = { buildBlankDouble, blankDoubleText };', ctx);
+  const { buildBlankDouble, blankDoubleText } = ctx.__bd;
+  const rec = (name, answers, key, extra = {}) => ({ name, className: '9A', examName: 'Prova 1',
+    grade: extra.grade ?? 5, reviewPending: !!extra.pending, answers, key,
+    days: [{ activeCount: extra.act ?? answers.length, answers, key }] });
+  // Ana: 10 ativas, 1 anulada (branco nela não conta), 3 brancos, 1 dupla
+  const ana = rec('Ana', 'A---XABC-D', 'A*AAAAAAAA', { grade: 4 });
+  const bruno = rec('Bruno', 'ABCDEABCDE', 'ABCDEABCDE', { grade: 10 });
+  const carla = rec('Carla', 'XXX-------', 'AAAAAAAAAA', { grade: 0, pending: true });
+  const got = buildBlankDouble([bruno, ana, carla, { name: 'Sem detalhe' }, null]);
+  const a = got.rows.find(x => x.name === 'Ana'), c = got.rows.find(x => x.name === 'Carla');
+  ok('brancos/duplas: anulada fora do denominador e contagem por aluno',
+     a.total === 9 && a.blank === 3 && a.double === 1 && a.annulled === 1 && a.marked === 5 &&
+     a.blankQs.join() === '3,4,9' && a.doubleQs.join() === '5', JSON.stringify(a));
+  ok('brancos/duplas: ordena por branco+dupla, sinaliza muitos e resume a turma',
+     got.rows[0].name === 'Carla' && c.manyBlank && c.manyDouble && a.manyBlank && !a.manyDouble &&
+     got.students === 3 && got.clean === 1 && got.manyBlank === 2 && got.manyDouble === 1 &&
+     got.pending === 1 && got.semDetalhe === 1 && got.blank === 10 && got.double === 4,
+     JSON.stringify(got));
+  const txt = blankDoubleText(got, { title: '9A · Prova 1', version: '6.28.0', date: '28/12/2026' });
+  ok('brancos/duplas: texto com resumo, questões, avisos e sem inventar detalhe',
+     txt.includes('Brancos e duplas por aluno — 9A · Prova 1') && txt.includes('Carla') &&
+     txt.includes('muitos brancos') && txt.includes('muitas duplas') &&
+     txt.includes('Em branco: Q4') && txt.includes('Dupla: Q1') &&
+     txt.includes('aguardando revisão') && txt.includes('sem detalhe por dia') &&
+     txt.includes('nada foi alterado') && txt.includes('v6.28.0'), txt);
+  const empty = buildBlankDouble([]);
+  const cleanTxt = blankDoubleText(buildBlankDouble([bruno]), { version: '6.28.0' });
+  ok('brancos/duplas: vazio e turma limpa avisam sem fingir',
+     empty.students === 0 && blankDoubleText(empty, { version: '6.28.0' }).includes('Nenhuma folha') &&
+     cleanTxt.includes('Ninguém deixou questão em branco'), cleanTxt);
+  ok('brancos/duplas: ligado na aba Notas (card, render e ações)',
+     index.includes('id="blankDoubleList"') && index.includes('data-act="shareBlankDouble"') &&
+     index.includes('data-act="copyBlankDouble"') && index.includes('shareBlankDouble:') &&
+     index.includes('copyBlankDouble:') && index.includes('renderBlankDouble();'));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

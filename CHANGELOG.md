@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.28.0 - 2026-12-28
+
+- **⚪ Brancos e duplas por aluno** em Notas: comportamento de prova de cada folha salva — quantas questões ficaram **em branco** e quantas tiveram **dupla marcação** nas questões ativas dos dias corrigidos, com resumo da turma (% de brancos e de duplas), ordenado de quem mais deixou branco/dupla para quem menos deixou. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.
+- Sinaliza **muitos brancos** (3 ou mais e pelo menos 20% das questões — pode ser tempo, chute evitado ou conteúdo) e **muitas duplas** (3 ou mais — rasura ou troca de resposta). Questão **anulada não entra na conta** (branco nela não custa ponto), folha aguardando revisão é sinalizada e folha sem detalhe por dia fica fora, avisada. Enviar/copiar gera o texto para WhatsApp com as questões em branco/dupla de cada aluno (até 20) — leva os nomes, então **confira o destinatário**. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.27.0 - 2026-12-28
 
 - **✅ Conferência final antes de lançar** em Notas (logo antes de Exportar e imprimir): diagnóstico das folhas salvas antes de lançar notas ou exportar, com veredito no topo — **pronto para lançar** ou quantos **pontos para conferir**. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.
