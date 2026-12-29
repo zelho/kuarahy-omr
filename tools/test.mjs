@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.30.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.30.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.31.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.31.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -684,7 +684,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      hist.indexOf('historyTableBody') < hist.indexOf('Exportar e imprimir') &&
      hist.indexOf('Exportar e imprimir') < hist.indexOf('Backup e segurança') &&
      hist.indexOf('clearHistory') > hist.indexOf('Backup e segurança') &&
-     (hist.match(/<details class="tool-card">/g) || []).length === 18);
+     (hist.match(/<details class="tool-card">/g) || []).length === 19);
   ok('câmera não liga sozinha na tela de Início',
      index.includes("wantsLiveCam = true; if ($('tab-scan').classList.contains('active')) startLiveCamera();"));
   ok('recolhidos avisam estado escondido (prova B ativa, edições manuais)',
@@ -1354,6 +1354,114 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('copyDayCompare:') && index.includes('renderDayCompare();'));
 }
 
+
+// ---------- discriminação das questões (v6.31.0) ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
+    extract(index, 'reportFooter'), extract(index, 'buildDiscrimination'),
+    extract(index, 'discriminationText')].join('\n') +
+    '\nglobalThis.__disc = { buildDiscrimination, discriminationText };', ctx);
+  const { buildDiscrimination, discriminationText } = ctx.__disc;
+  const rec = (grade, ans, extra = {}) => ({
+    name: extra.name || 'Aluno Secreto', className: extra.className || '9A',
+    examName: extra.examName || 'Prova 1', grade, reviewPending: !!extra.pending,
+    days: extra.days !== undefined ? extra.days
+      : [{ activeCount: ans.length, answers: ans, key: extra.key || 'AAA*' }, null],
+    answers: ans, key: extra.key || 'AAA*'
+  });
+  // 10 folhas válidas (notas 10..1, grupos de 3 = 27% de 10), gabarito AAA*:
+  // Q1: superiores 3/3, inferiores 0/3 (erro, branco e dupla) -> D +1 (boa)
+  // Q2: superiores 0/3, inferiores 3/3 -> D -1 (negativa, conferir gabarito)
+  // Q3: superiores 2/3, inferiores 2/3 -> D 0 (fraca) · Q4 anulada: fora
+  const rows = [
+    [10, 'ABAA'], [9, 'ABAB'], [8, 'ABBA'], [7, 'AAAB'], [6, 'BBBA'],
+    [5, 'AAAB'], [4, 'BBBA'], [3, 'BAAB'], [2, '-AA-'], [1, 'XABX']
+  ];
+  const recs = rows.map(([g, a], i) => rec(g, a, { pending: i === 0 }));
+  recs.push(rec(null, 'AAAA'));                                   // sem nota: fora dos grupos
+  recs.push(rec(8, '', { days: [null, null] }));                  // sem detalhe por dia
+  recs.push(null);
+  const before = JSON.stringify(recs);
+  const got = buildDiscrimination(recs, { skills: [{ name: 'Frações', qs: [2] }] });
+  const items = got.groups[0].items;
+  ok('discriminação: D alto, negativo e zero exatos; anulada fora; piores primeiro',
+     got.totalQuestions === 3 && got.good === 1 && got.weak === 1 && got.negative === 1 &&
+     items.map(x => x.q).join() === '2,3,1' &&
+     Math.abs(items[0].D + 1) < 1e-9 && items[0].band === 'negativa' &&
+     Math.abs(items[1].D) < 1e-9 && items[1].band === 'fraca' &&
+     Math.abs(items[2].D - 1) < 1e-9 && items[2].band === 'boa' &&
+     items[2].hitPct === 50 && items[2].topPct === 100 && items[2].bottomPct === 0 &&
+     items[0].key === 'A' && items[0].skills.join() === 'Frações',
+     JSON.stringify(items));
+  ok('discriminação: grupos de 27%, sem nota nunca vira zero, revisão sinalizada, nada alterado',
+     got.sheets === 12 && got.validSheets === 10 && got.noGrade === 1 && got.semDetalhe === 1 &&
+     got.pending === 1 && got.groups[0].days[0].groupSize === 3 &&
+     got.groups[0].days[0].valid === 10 && got.smallSample === true &&
+     JSON.stringify(recs) === before,
+     JSON.stringify({ sheets: got.sheets, valid: got.validSheets, noGrade: got.noGrade }));
+  const txt = discriminationText(got, { title: '9A · Prova 1', version: '6.31.0', date: '29/12/2026' });
+  ok('discriminação: texto só com questões/números, selos e avisos, sem nome de aluno',
+     txt.includes('Discriminação das questões — 9A · Prova 1') &&
+     txt.includes('1. *Q2* (Dia 1) — *D -1,00*') && txt.includes('conferir gabarito/questão') &&
+     txt.includes('🎯 Frações') && txt.includes('Amostra pequena') &&
+     txt.includes('aguardando revisão') && txt.includes('sem nota não entraram') &&
+     txt.includes('sem nome de aluno') && !txt.includes('Aluno Secreto') && txt.includes('v6.31.0'), txt);
+  // amostra insuficiente: 5 válidas não inventam D; 6 válidas já calculam
+  // (grupos de 2) e a numeração geral do Dia 2 começa na Q91
+  const few = buildDiscrimination([10, 8, 6, 4, 2].map(g => rec(g, 'A', { key: 'A' })));
+  const day2 = buildDiscrimination([10, 8, 6, 4, 2, 0].map((g, i) => rec(g, '', {
+    days: [null, { activeCount: 1, answers: i < 2 ? 'A' : 'B', key: 'A' }] })));
+  ok('discriminação: menos de 6 folhas avisa sem inventar; 6 folhas no Dia 2 geram Q91 com D +1',
+     few.totalQuestions === 0 && few.sufficient === false &&
+     few.groups[0].days[0].sufficient === false &&
+     discriminationText(few, { version: '6.31.0' }).includes('amostra insuficiente') &&
+     discriminationText(few, { version: '6.31.0' }).includes('pelo menos 6') &&
+     day2.totalQuestions === 1 && day2.groups[0].items[0].q === 91 &&
+     day2.groups[0].items[0].day === 2 && Math.abs(day2.groups[0].items[0].D - 1) < 1e-9 &&
+     day2.groups[0].days[0].groupSize === 2,
+     JSON.stringify({ few: few.groups[0].days, day2: day2.groups[0].items }));
+  // empate de nota no corte: grupo NÃO expande e, entre notas iguais, vale a
+  // ordem das folhas salvas (desempate pelo índice, nunca pelo nome). Notas
+  // 10,9,8,8,8,... com grupo de 3: entra o primeiro 8 (resposta B), não os
+  // outros dois (A) — D = 2/3, e repetir a chamada dá o mesmo resultado.
+  const tieRows = [
+    [10, 'A', 'Zeca'], [9, 'A', 'Yara'], [8, 'B', 'Zeca Empatado'],
+    [8, 'A', 'Ana Empatada'], [8, 'A', 'Bia Empatada'], [5, 'B', 'Cida'],
+    [4, 'B', 'Davi'], [3, 'B', 'Eva'], [2, 'B', 'Fabi'], [1, 'B', 'Gabi']
+  ];
+  const tieRecs = tieRows.map(([g, a, name]) => rec(g, a, { key: 'A', name }));
+  const tie = buildDiscrimination(tieRecs);
+  const tieAgain = buildDiscrimination(tieRecs);
+  ok('discriminação: empate no corte é determinístico (tamanho fixo, ordem das folhas)',
+     tie.groups[0].items[0].topN === 3 && tie.groups[0].items[0].topHits === 2 &&
+     Math.abs(tie.groups[0].items[0].D - 2 / 3) < 1e-9 &&
+     JSON.stringify(tie) === JSON.stringify(tieAgain),
+     JSON.stringify(tie.groups[0].items[0]));
+  // turma+prova não mistura gabaritos: mesma turma, duas provas com gabaritos
+  // opostos — cada grupo calcula com o seu e ambos discriminam bem
+  const mkGroup = (examName, key, topAns, botAns) => [10, 8, 6, 4, 2, 0].map((g, i) =>
+    rec(g, i < 2 ? topAns : botAns, { key, examName }));
+  const two = buildDiscrimination([
+    ...mkGroup('Prova 1', 'A', 'A', 'B'),
+    ...mkGroup('Prova 2', 'B', 'B', 'A')
+  ]);
+  const byExam = Object.fromEntries(two.groups.map(g => [g.examName, g]));
+  ok('discriminação: separa por turma+prova sem misturar gabaritos',
+     two.groups.length === 2 && two.totalQuestions === 2 &&
+     byExam['Prova 1'].items[0].key === 'A' && Math.abs(byExam['Prova 1'].items[0].D - 1) < 1e-9 &&
+     byExam['Prova 2'].items[0].key === 'B' && Math.abs(byExam['Prova 2'].items[0].D - 1) < 1e-9 &&
+     discriminationText(two, { version: '6.31.0' }).includes('🏫 9A · Prova 2'),
+     JSON.stringify(two.groups.map(g => [g.examName, g.items])));
+  const empty = buildDiscrimination([]);
+  ok('discriminação: vazio avisa sem fingir índice',
+     empty.sheets === 0 && empty.totalQuestions === 0 &&
+     discriminationText(empty, { version: '6.31.0' }).includes('Nenhuma folha salva'));
+  ok('discriminação: ligado na aba Notas (card, render e ações)',
+     index.includes('id="discriminationList"') && index.includes('data-act="shareDiscrimination"') &&
+     index.includes('data-act="copyDiscrimination"') && index.includes('shareDiscrimination:') &&
+     index.includes('copyDiscrimination:') && index.includes('renderDiscrimination();'));
+}
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6.31.0 - 2026-12-29
+
+- **🧭 Discriminação das questões — índice D** em Notas: resumo direto de quais questões separam quem sabe de quem não sabe. Para cada questão ativa, o **D** compara o % de acerto dos **27% de maiores notas** com o dos **27% de menores notas**, com grupos formados por dia e por **turma+prova** (sem misturar gabaritos). Mostra quantas questões discriminam **bem (D de 0,30 ou mais)**, quantas são **fracas (entre 0 e 0,30)** e quantas são **negativas (D abaixo de 0)** — estas pedem **conferir o gabarito ou a questão** — e lista as **10 piores primeiro**, com dia, gabarito, habilidade/tema (se cadastrado), % de acerto geral e o D. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas, nas notas nem no gabarito.
+- Precisa de pelo menos **6 folhas válidas no dia** (grupos de pelo menos 2): abaixo disso o app avisa **amostra insuficiente** e não inventa índice; com menos de 20 folhas válidas avisa **amostra pequena**. Empate de nota no corte não expande o grupo — entre notas iguais vale a ordem das folhas salvas, sempre do mesmo jeito. Questão **anulada fica fora**, branco e dupla contam como não acerto, folha **sem nota nunca vira zero** (fica fora dos grupos e é avisada) e folha aguardando revisão é sinalizada. Enviar/copiar gera o texto para WhatsApp com **só questões e números, sem nome de aluno**. Núcleo de leitura intocado; nenhum dado novo é guardado.
+
 ## v6.30.0 - 2026-12-29
 
 - **🗓️ Dia 1 × Dia 2 — comparação entre os dias** em Notas: compara o **% de acerto** de cada dia (acertos ÷ questões ativas), justo mesmo se os dias tiverem quantidades ou notas máximas diferentes, com média de cada dia em barra. Quem tem os dois dias entra na comparação aluno a aluno — **subiu/caiu** é variar 5 pontos percentuais ou mais, no meio é **estável** — com as maiores altas e quedas. Respeita o **filtro de turma** e é só leitura: **nada é alterado** nas folhas nem nas notas.
