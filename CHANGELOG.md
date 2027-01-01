@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v6.43.0 - 2027-01-01
+
+- **Rodada 2, ciclo 3 (textos em pt-BR claro)**: botão de foto do aluno dizia "Fotografar Gabarito" — agora **"Fotografar folha"** (inclusive nas mensagens de erro). Câmera com um nome só (**"Abrir Câmera ao Vivo"**). "Salvar Gabarito" virou **"Salvar e corrigir"** (ele já pula para a aba Corrigir). Prova rápida: "sem passar pela **aba** Gabarito". Ajustes da foto sem jargão: **Alinhar folha**, **Ver pontos de leitura** (era "450 Pontos"), **Ver folha tratada** (era "Scanner"), **Recentralizar miras** (era "Resetar"), **Mais contraste**.
+
+## v6.42.0 - 2027-01-01
+
+- **Rodada 2, ciclo 2 (QR da folha impressa)**: nome com **acento** (José, Conceição) saía no QR em byte único inválido e voltava **corrompido** ao fotografar — agora o QR grava em **UTF-8** (folha, gabarito e turma; códigos ASCII não mudam). Folhas já impressas com acento continuam lendo turma/prova/dia/matrícula; só o nome pode vir trocado nelas.
+- **QR maior e com teto**: turma/prova muito longas não têm mais tamanho livre no QR (cortam em 40 no código, o texto impresso continua inteiro) e o QR da folha cresceu de **20mm para 26mm** — módulos maiores, leitura mais fácil na foto. Turma longa não gera mais aviso falso de divergência.
+- Se algum QR **não couber gerar**, a impressão **avisa quantas folhas sairiam sem QR** e pergunta antes — nunca imprime sem QR em silêncio. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
+## v6.41.0 - 2027-01-01
+
+- **Rodada 2, ciclo 1 (QR da folha + tabela de Notas)**: folha do **Dia 2** lida com o app no Dia 1 era aplicada **em silêncio no dia errado** (misturava as notas) — agora o QR confere turma, prova **e dia**: divergiu, pergunta nomeando a divergência; **cancelar não lê a folha** (antes o cancelamento era engolido e a folha era lida mesmo assim); aceitar troca para o dia do QR antes de ler.
+- **Matrícula do QR** agora vale: separa **homônimos** ao salvar (registro guarda a matrícula) e, no **lote**, a identidade da folha manda — folha fora da ordem da lista não cai mais no nome errado.
+- **Tabela de Notas duplicava as linhas** a cada atualização (com até 80 alunos ela nunca era limpa antes de redesenhar; busca rápida intercalava renders). Agora limpa sempre e render antigo não intercala no novo. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
 ## v6.40.0 - 2027-01-01
 
 - **Ciclo 8 de teste/análise (modo lote)**: se o salvamento de uma folha do lote **falhava** (ex.: gabarito-mestre ativo), o app contava a folha como corrigida, dizia **"salvo"** e **pulava o nome** da lista — a folha se perdia em silêncio. Agora falha ao salvar **não conta, não pula o nome** e avisa "folha NÃO registrada — tire e passe de novo"; folha de revisão sem salvamento também não vira item fantasma na lista de revisão.

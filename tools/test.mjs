@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.40.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.40.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.43.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.43.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -724,7 +724,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      JSON.stringify(lote));
   ok('botão de folhas com nome ligado e QR preenche o aluno (fora do lote)',
      index.includes('data-act="printNamedSheets"') && index.includes('printNamedSheets: () => printNamedSheets()') &&
-     index.includes("if (studentName && !BATCH.on)"));
+     index.includes('pendingQrStudent = { name: studentName'));
 }
 
 
@@ -2086,6 +2086,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
       let S = { qCount: 5, records: [], sound: true };
       let hasImage = true, geo = {}, results = [], histDirty = false, autoSnapCooldown = 0;
       let LIVE = { strict: true };
+      let pendingQrStudent = null;
       let dirtyStudentRecords = new Map();
       const toasts = [], beeps = [], vib = [];
       const clone = o => JSON.parse(JSON.stringify(o));
@@ -2154,6 +2155,57 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('if (silentBatch) { histDirty = true; updateDashboard(); }'));
 }
 
+
+// ---------- rodada 2 ciclo 1: QR dia/cancelar/homônimo + Notas sem duplicar ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext([extract(index, 'parseSheetQr'), extract(index, 'sheetQrMismatch')].join('\n') +
+    '\nglobalThis.__m = { parseSheetQr, sheetQrMismatch };', ctx);
+  const { parseSheetQr, sheetQrMismatch } = ctx.__m;
+  const dia2 = parseSheetQr('KUARAHY1|9A|Prova 1|2|45|Ana Souza|123');
+  ok('rodada2: folha Dia 2 no Dia 1 diverge (não mistura em silêncio)',
+     sheetQrMismatch(dia2, { className: '9A', examName: 'Prova 1', day: 1 }).join(' ').includes('Dia 2'));
+  ok('rodada2: QR igual ao contexto não diverge; turma/prova divergem nomeadas',
+     sheetQrMismatch(dia2, { className: '9A', examName: 'Prova 1', day: 2 }).length === 0 &&
+     sheetQrMismatch(dia2, { className: '9B', examName: 'Outra', day: 2 }).length === 2 &&
+     sheetQrMismatch(null, { day: 1 }).length === 0);
+  ok('rodada2: cancelar QR divergente NÃO lê a folha (sem throw engolido)',
+     index.includes("toast('Folha não lida: QR divergente") && !index.includes("throw new Error('qr-divergente')") &&
+     index.includes('currentDay = qrDay;'));
+  ok('rodada2: matrícula do QR separa homônimos e manda no lote',
+     index.includes("String(r.code || '').trim() === qrCode") && index.includes('if (qrCode) rec.code = qrCode;') &&
+     index.includes('(pendingQrStudent && pendingQrStudent.name) || BATCH.students[BATCH.index]'));
+  ok('rodada2: tabela de Notas limpa sempre e render antigo não intercala',
+     index.includes("if (filtered.length <= 80) { $('historyTableBody').innerHTML = renderRecBatch(filtered); return; }") &&
+     index.includes('if (myGen !== historyRenderGen) return;'));
+}
+
+// ---------- rodada 2 ciclo 2: QR impresso (UTF-8, teto, falha avisada, 26mm) ----------
+{
+  const ctx = vm.createContext({ console, TextEncoder });
+  vm.runInContext([extract(index, 'qrUtf8'), extract(index, 'sheetQrPayload'), extract(index, 'parseSheetQr'), extract(index, 'sheetQrMismatch')].join('\n') +
+    '\nglobalThis.__q = { qrUtf8, sheetQrPayload, parseSheetQr, sheetQrMismatch };', ctx);
+  const { qrUtf8, sheetQrPayload, parseSheetQr, sheetQrMismatch } = ctx.__q;
+  const nome = 'José Araújo Conceição';
+  const bytes = qrUtf8(nome);
+  ok('rodada2: QR grava acento em UTF-8 (volta exata, ASCII intacto)',
+     new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0))) === nome &&
+     qrUtf8('KUARAHY1|9A|1') === 'KUARAHY1|9A|1' && bytes.length > nome.length);
+  const longo = sheetQrPayload({ className: 'T'.repeat(200), examName: 'P'.repeat(200), day: 2, qCount: 90, studentName: 'N'.repeat(90), studentCode: 'C'.repeat(90), model: 'K2' });
+  ok('rodada2: payload do QR tem teto total (turma/prova cortadas, folha impressa não)',
+     longo.length <= 200 && parseSheetQr(longo).className.length === 40);
+  ok('rodada2: turma longa cortada no QR não diverge falso do contexto',
+     sheetQrMismatch(parseSheetQr(longo), { className: 'T'.repeat(200), examName: 'P'.repeat(200), day: 2 }).length === 0);
+  ok('rodada2: folha sem QR nunca imprime em silêncio + QR maior (26mm)',
+     index.includes('confirmPrintWithoutQr(qrs.filter') && index.includes("cv.style.width = '26mm'") &&
+     index.includes('qrMm: 26') && !index.includes("'20mm'") &&
+     (index.match(/addData\(qrUtf8\(/g) || []).length === 3);
+  ok('rodada2: textos pt-BR claros (fotografar folha, salvar e corrigir, sem jargão)',
+     index.includes('📷 Fotografar folha') && !index.includes('Fotografar Gabarito') &&
+     index.includes('💾 Salvar e corrigir') && index.includes('sem passar pela aba Gabarito') &&
+     !index.includes('450 Pontos') && !index.includes('Ver Scanner') && !index.includes('Auto-Alinhar') &&
+     (index.match(/Abrir Câmera ao Vivo/g) || []).length >= 3 && !index.includes('Iniciar Câmera ao Vivo'));
+}
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);
