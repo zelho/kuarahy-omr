@@ -1,5 +1,46 @@
 # CHANGELOG
 
+## v6.40.0 - 2027-01-01
+
+- **Ciclo 8 de teste/análise (modo lote)**: se o salvamento de uma folha do lote **falhava** (ex.: gabarito-mestre ativo), o app contava a folha como corrigida, dizia **"salvo"** e **pulava o nome** da lista — a folha se perdia em silêncio. Agora falha ao salvar **não conta, não pula o nome** e avisa "folha NÃO registrada — tire e passe de novo"; folha de revisão sem salvamento também não vira item fantasma na lista de revisão.
+- **Apito e vibração do lote**: folha ok apita **agudo e curto** (vibração curta); folha para **revisão** apita **dois tons graves** (vibração longa) — dá para saber o resultado olhando para as folhas, sem olhar a tela. Antes toda folha salva apitava o mesmo som de sucesso, inclusive a que ia para revisão. Respeita o botão de som.
+- **Desfazer última** agora tira a folha também da **lista de revisão** do lote (antes o contador e o resumo final continuavam mostrando a folha desfeita). No lote, a aba Notas não recalcula mais a cada folha (recalcula ao abrir a aba ou encerrar o lote), deixando a passagem de folhas mais leve. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
+## v6.39.0 - 2027-01-01
+
+- **Ciclo 7 de teste/análise (dados locais/persistência)**: se o IndexedDB falhava e o localStorage só tinha espaço para a **cópia leve** (sem os alunos), o app mostrava **"Salvo ✓"** mesmo sem guardar aluno nenhum — ao reabrir, as notas tinham sumido. Agora cópia leve sozinha **avisa** ("Não consegui salvar… Exporte um backup (.json) agora"); cópia completa no localStorage salva de verdade e, ao reabrir, **ressincroniza o IndexedDB** (aluno velho não volta por cima, excluído não ressuscita). Fechar a aba com o IndexedDB quebrado não rebaixa mais a última cópia completa para leve.
+- **Fila de alunos pendentes corrompida** não quebra mais a abertura do app nem vira aluno lixo que envenena todo salvamento; registro pendente sem id ganha o id da fila e salva. Estado atual corrompido no localStorage cai para a **cópia legada válida** (antes ela era ignorada), e alunos guardados no IndexedDB **carregam mesmo se o estado sumiu**.
+- Cópias de **versões antigas** no localStorage são removidas quando a atual está guardada (liberam a cota para a cópia completa), e a **cópia de segurança** poda as antigas antes de gravar a nova — cota cheia de cópias velhas não impede a nova de entrar (continuam 5 no total). Núcleo de leitura intocado; testes sintéticos de laboratório (IndexedDB/localStorage simulados).
+
+## v6.38.0 - 2027-01-01
+
+- **Ciclo 6 de teste/análise (núcleo de leitura: escala/rotação/ruído/orientação)**: a folha **invertida 180°** era lida **espelhada em silêncio** (12/90 no sintético, sem aviso — a grade é simétrica e o alinhamento parecia ótimo), e folha **em pé menor no quadro** ou com **espaço branco sobrando embaixo** era **virada 180° pelo alinhamento automático** e também lida espelhada. Agora, ao carregar a foto, o motor confere a **tinta do cabeçalho** (cabeçalho/QR acima da grade, só rodapé embaixo): cabeçalho embaixo gira os cantos e relê na orientação certa; faixa de baixo quase toda escura (sombra/mesa) não conta como cabeçalho, e margem de cima cortada pela borda da foto não prova inversão. Cantos travados pelo professor continuam respeitados. Robustez conferida no sintético: escala 0,4–2×, rotação até 5°, ruído forte, desfoque, sombra, caneta colorida e marca até cinza 140 leem 90/90; marca muito fraca (cinza 170+, pontinho) segue sinalizada como dúvida — realce de contraste resolve a de 170. Testes sintéticos de laboratório, sem folha/câmera reais.
+
+## v6.37.0 - 2027-01-01
+
+- **Ciclo 5 de teste/análise (PWA/offline)**: ao ativar, o service worker apagava **todos os caches da origem** — no GitHub Pages isso inclui caches de outros projetos do mesmo usuário; agora apaga só os caches `kuarahy-omr-*` antigos. Pedido para **outro site** não é mais interceptado (antes um `index.html` de outro domínio sem internet recebia o HTML do app, e qualquer arquivo externo recebia um 503 inventado). Sem internet, se o worker ou o manifest não estiverem no cache, a resposta é **503 honesto** em vez do HTML do app disfarçado de código (só a navegação cai para o index guardado); o `CHANGELOG.md` passou a ser buscado na rede primeiro, para não ficar velho dentro da mesma versão.
+- **Indicador offline**: sem internet aparece um aviso curto — "pode continuar: o app funciona offline e as notas ficam neste aparelho" — e some quando a conexão volta. A faixa de **nova versão** ganhou o botão **Depois** (esconde só nesta abertura; nada atualiza sem o toque em atualizar), o app instalado **procura versão nova ao voltar para ele** (no máximo a cada 30 min) e a checagem não usa mais o cache HTTP do navegador. Núcleo de leitura intocado; testes sintéticos de laboratório (service worker simulado, sem PWA instalado real).
+
+## v6.36.0 - 2027-01-01
+
+- **Ciclo 4 de teste/análise (acessibilidade/teclado)**: os atalhos de teclado não roubam mais o teclado — **Ctrl+A/C/E** voltam a ser do navegador (antes, com uma folha aberta e questão selecionada, viravam resposta manual), **Espaço com foco num botão/aba ativa o botão** (antes capturava a folha com a câmera ao vivo), setas num `<select>` e atalhos atrás de um diálogo aberto também não são mais sequestrados.
+- **Diálogos** (QR de gabarito/turma, importar backup, restaurar cópia e projetor do cronômetro): **Esc fecha**, o **Tab fica preso dentro** da janela e o **foco volta para o botão que abriu**; o QR virou diálogo rotulado para leitor de tela e os campos de colar código ganharam rótulo. Esc saindo da tela cheia fecha o projetor junto.
+- **Estado ligado/selecionado** agora é anunciado (`aria-pressed`): filtros, modo Foto/Ao vivo, cantos, letra marcada na edição rápida e na revisão, Auto/Luz/Som/Contraste da câmera e questão selecionada. Avisos (toast) vão para uma região fixa que o leitor de tela anuncia; trocar de aba não perde mais o foco.
+- Linha do aluno em Notas: nome virou botão de detalhes (sem botão dentro de botão) e o excluir diz **de quem** é a nota. Alvos de toque pequenos subiram para **40px** e o azul primário escureceu um tom para o texto branco passar no contraste. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
+## v6.35.0 - 2027-01-01
+
+- **Ciclo 3 de teste/análise (gabarito/prova B/anulação)**: editar ou **anular questão no gabarito A agora acompanha a prova B** — antes o gabarito B guardado ficava velho e a anulação sumia ao corrigir folhas B (e o contrário editando em B). Anular/editando em qualquer versão também oferece recalcular as folhas já salvas, sempre na numeração original.
+- **Gabarito por QR/código**: exportar corrigindo a prova B leva o gabarito **A** (antes levava o B como se fosse A); o código agora informa quais dias têm gabarito definido, então dia não definido na origem não vira "definido" no outro aparelho; importar volta para a prova A e limpa o cache B antigo (a ordem da prova B fica guardada). Código antigo, sem as flags, continua importando. Nº de questões fracionário no código é recusado.
+- **Folha-mestre**: gabarito lido e salvo agora conta como **definido** (antes o aviso de "gabarito não definido, usando padrão só de A" continuava mesmo após salvar pela folha-mestre).
+- Letra fora de A–E no campo do gabarito **bloqueia o salvamento com aviso** (antes ela sumia em silêncio e deslocava as respostas seguintes); nota máxima limitada a 1000, como no resto do app. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
+## v6.34.0 - 2027-01-01
+
+- **Ciclo 2 de teste/análise (backup/importação/exportação)**: folha **sem nota não vira mais 0,00** no CSV de notas nem na tela (antes `fmt` transformava nota ausente em zero) e as estatísticas do CSV (média/mediana/desvio/maior/menor) contam **só quem tem nota** — antes duas folhas sem nota faziam a média de 8 e 6 sair como 21,50. Resumo do Excel sem nenhuma nota fica vazio, não zero.
+- Importar backup **mesclando** não zera mais registro sem detalhe por dia (nota/total guardados são preservados); **substituir** agora normaliza os registros igual à mescla. Backup com nota de dia absurda/negativa, acertos acima das questões ou nota booleana é recusado com mensagem clara; arquivo com BOM (editor do Windows) importa normal.
+- Excel: nome com caractere de controle não corrompe mais o .xlsx e fórmula com espaços antes do `=` é neutralizada no CSV/Excel. Núcleo de leitura intocado; testes sintéticos de laboratório.
+
 ## v6.33.0 - 2027-01-01
 
 - **Ciclo 1 de teste/análise (bordas de Notas)**: ranking não conta mais folha sem nota como zero (antes entrava no ranking e derrubava a média da turma); duplicata do mesmo aluno+turma+prova vale só a folha mais recente no ranking e na lista de lançamento (antes o lançamento levava duas notas do mesmo aluno para o diário).

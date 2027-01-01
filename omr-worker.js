@@ -1,8 +1,8 @@
-/* Kuarahy OMR v6.33.0 — Web Worker dedicado
+/* Kuarahy OMR v6.40.0 — Web Worker dedicado
    GERADO por tools/build_worker.py a partir do index.html. Não edite à mão:
    mude o motor no index.html e rode o script de novo. */
 'use strict';
-const APP_VERSION = '6.33.0';
+const APP_VERSION = '6.40.0';
 
 function createRingContrastTools() {
   const ringCache = new Map();
@@ -553,22 +553,26 @@ function createOMREngineCore() {
     ref.sort((p, q) => p - q);
     const paperV = ref.length ? ref[Math.floor(ref.length * 0.85)] : 200;
     const paperRun = dir => {
-      let run = 0;
+      let run = 0, trunc = false;
       for (let r = 1; r <= 70; r++) {
         const rr = dir < 0 ? -r : 44 + r, vals = [];
         for (let u = 0; u <= 11.4; u += 1.4) { const v = brightAt(bx + u * a.x + rr * b.x, by + u * a.y + rr * b.y); if (v >= 0) vals.push(v); }
-        if (vals.length < 5) break;
+        if (vals.length < 5) { trunc = true; break; }
         vals.sort((p, q) => p - q);
         if (vals[Math.floor(vals.length * 0.75)] < paperV * 0.88) break;
         run = r;
       }
-      return run;
+      return { run, trunc };
     };
-    const runTop = paperRun(-1), runBot = paperRun(1);
+    const prTop = paperRun(-1), prBot = paperRun(1);
+    const runTop = prTop.run, runBot = prBot.run;
     const edgeBand = (r0, r1) => { let t = 0, c = 0; for (let r = r0; r <= r1; r++) for (let u = 0; u <= 11.4; u += 0.7) { const e = edgeAt(bx + u * a.x + r * b.x, by + u * a.y + r * b.y); if (e >= 0) { t += e; c++; } } return c > 40 ? t / c : -1; };
     let flip = false;
     if (Math.abs(runTop - runBot) >= 6) flip = runBot > runTop;
     else { const eT = edgeBand(-24, -3), eB = edgeBand(47, 68); flip = eT >= 0 && eB >= 0 && eB > eT * 1.25; }
+    // Margem de cima cortada pela borda da foto não prova folha invertida:
+    // sem ver o cabeçalho, mantém a orientação dos cantos recebidos.
+    if (flip && prTop.trunc && runTop <= 2) flip = false;
 
     const W = 11.43, Hh = 44, old = corners;
     const quadFor = fl => {
@@ -1098,6 +1102,37 @@ function createOMREngineCore() {
     return t;
   }
 
+  // Folha invertida 180°: a grade é simétrica e lê espelhado em silêncio.
+  // O cabeçalho/QR fica acima da grade e embaixo só há uma linha de rodapé,
+  // então tinta forte na faixa de baixo e pouca na de cima = folha de cabeça
+  // para baixo em relação aos cantos. Amostra nas coordenadas dos cantos
+  // (independe dos eixos da rede do snap, que às vezes vêm trocados).
+  function headerInkInverted() {
+    if (!srcGray || !isValidQuad(corners) || cornerLocks.some(Boolean)) return false;
+    const H = getHomography(), bands = [[], []], cover = [0, 0];
+    for (let side = 0; side < 2; side++) {
+      let inside = 0, total = 0;
+      for (let r = 0; r < 13; r++) {
+        const v = (side === 0 ? -7 + r * 0.5 : 45 + r * 0.5) / 44;
+        for (let iu = 0; iu <= 32; iu++) {
+          projInto(H, iu / 32, v);
+          total++;
+          const x = Math.round(PX * imgW), y = Math.round(PY * imgH);
+          if (x < 0 || y < 0 || x >= imgW || y >= imgH) continue;
+          inside++; bands[side].push(srcGray[y * imgW + x]);
+        }
+      }
+      cover[side] = total ? inside / total : 0;
+    }
+    if (cover[0] < 0.3 || cover[1] < 0.3 || !bands[0].length || !bands[1].length) return false;
+    const all = bands[0].concat(bands[1]).sort((p, q) => p - q);
+    const paperV = all[Math.floor(all.length * 0.85)] || 200;
+    const ink = b => b.filter(v => v < paperV * 0.62).length / b.length;
+    const inkTop = ink(bands[0]), inkBot = ink(bands[1]);
+    // Teto: faixa de baixo quase toda escura é sombra/mesa, não cabeçalho.
+    return inkBot >= 0.03 && inkBot <= 0.55 && inkBot >= inkTop * 2 && inkBot - inkTop >= 0.025;
+  }
+
   function decideResults(manualMap = {}) {
     const r = decideCore(scores, concn, rowZ, { daySize: DAY_SIZE, qCount, dayOffset, key, calib, masterCapture, manualMap }, otsu);
     autoThr = r.autoThr; curThr = r.curThr;
@@ -1218,6 +1253,14 @@ function createOMREngineCore() {
         if (!geo) return finish([]);
         if (onStep) onStep('Localizando bolhas...');
         stage('geometry', () => measureGeometry());
+        if (headerInkInverted()) {
+          // Cabeçalho embaixo: gira os cantos 180° e relê na orientação certa.
+          corners = [corners[2], corners[3], corners[0], corners[1]];
+          invalidateHomography();
+          geo = stage('rectification', () => rectify(false, fastLive));
+          if (!geo) return finish([]);
+          stage('geometry', () => measureGeometry());
+        }
 
         if (!msg.needSnap && !msg.skipSnap && edgeRatio > 0.24) {
           if (onStep) onStep('Realinhando grade...');

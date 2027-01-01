@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.33.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.33.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.40.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.40.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -1560,6 +1560,600 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   ok('ciclo1: evolução expõe escala p/ barra proporcional fora do 0–10',
      evo.scale >= 70 && index.includes('e.avg / (got.scale || 10) * 100'), JSON.stringify(evo.scale));
 }
+
+
+// ---------- ciclo 2 (2027-01-01): backup/import/export ----------
+{
+  const ctx = vm.createContext({ console, TextEncoder, Blob });
+  const line = re => index.match(re)[0];
+  vm.runInContext(`
+    const DAY_SIZE = 90, TOTAL_QUESTIONS = 180;
+    const clamp = (v,a,b) => v<a?a:v>b?b:v;
+    ${line(/const fmt = .*;/)}
+    ${line(/const mean = .*;/)}
+    const median = a => { if (!a.length) return 0; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
+    const stdev = a => { if (a.length<2) return 0; const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length); };
+    function __max(a){let m=-Infinity;for(let i=0;i<a.length;i++)if(a[i]>m)m=a[i];return m}
+    function __min(a){let m=Infinity;for(let i=0;i<a.length;i++)if(a[i]<m)m=a[i];return m}
+    const BRAND = 'Zelho Pereira';
+    const S = { key: 'A'.repeat(180), records: [
+      { id:'a', name:'Ana', grade:8, total:72, ofTotal:90, date:'01/01/2027', answers:'A'.repeat(180), days:[{hits:72,activeCount:90,grade:8},null] },
+      { id:'b', name:'Bruno', grade:null, total:0, ofTotal:0, date:'', answers:'-'.repeat(180), days:[null,null] },
+      { id:'c', name:'Caio', grade:'', total:0, ofTotal:0, date:'', answers:'-'.repeat(180), days:[null,null] },
+      { id:'d', name:'Duda', grade:6, total:54, ofTotal:90, date:'01/01/2027', answers:'B'.repeat(180), days:[{hits:54,activeCount:90,grade:6},null] },
+    ]};
+    const parseAreas = () => []; const areaPct = () => ({h:0,n:0});
+    const analyzeQuestions = () => []; const toast = () => {};
+    let __blob = null; const download = blob => { __blob = blob; };
+    ${line(/const csvCell = .*;/)}
+    ${line(/const safeText = .*;/)}
+    ${extract(index, 'exportCSV')}
+    ${extract(index, 'validateBackup')}
+    ${extract(index, 'normalizeBackupRecord')}
+    ${extract(index, 'mergeBackupRecords')}
+    ${extract(index, 'recomputeRecordTotals')}
+    globalThis.__c2 = { fmt, exportCSV, validateBackup, mergeBackupRecords, recomputeRecordTotals, S, blob: () => __blob, safeText };
+  `, ctx);
+  const x = ctx.__c2;
+  ok('ciclo2: fmt sem nota é traço, nunca 0,00', x.fmt(null,2)==='—' && x.fmt('',2)==='—' && x.fmt(0,2)==='0,00' && x.fmt(7.5,2)==='7,50');
+  x.exportCSV();
+  const csv = await x.blob().text();
+  ok('ciclo2: CSV sem nota = célula vazia e média só de quem tem nota (7,00)',
+     csv.includes('"Bruno";"";"";"";"";"";"";"0";"0";""') && csv.includes('"Notas médias";"7,00";"7,00"') && !csv.includes('21,50'),
+     csv.split('\n').slice(0,8).join(' | '));
+  const base = { format:'kuarahy-omr-backup', formatVersion:1, key:'A'.repeat(180) };
+  const bad = rec => { try { x.validateBackup({ ...base, records:[rec] }); return false; } catch { return true; } };
+  ok('ciclo2: backup recusa nota de dia absurda/negativa, acertos > questões e grade booleana',
+     bad({id:'a',name:'A',grade:8,days:[{grade:99999,hits:999,activeCount:90},null]}) &&
+     bad({id:'a',name:'A',grade:8,days:[{grade:-5},null]}) &&
+     bad({id:'a',name:'A',grade:true}) &&
+     !bad({id:'a',name:'A',grade:8,days:[{grade:8,hits:72,activeCount:90,maxGrade:10},null]}));
+  const merged = x.mergeBackupRecords([{ id:'n1', name:'SemDia', grade:7.5, total:60, ofTotal:90, days:[null,null] }]);
+  const rec = merged.records.find(r => r.id==='n1'); x.recomputeRecordTotals(rec);
+  ok('ciclo2: mescla de registro sem detalhe por dia preserva nota/total',
+     rec.grade===7.5 && rec.total===60 && rec.ofTotal===90, JSON.stringify([rec.grade,rec.total,rec.ofTotal]));
+  ok('ciclo2: substituir normaliza igual à mescla e import aceita BOM',
+     index.includes('records: valid.map(r => normalizeBackupRecord(r, d.key))') &&
+     index.includes("replace(/^\\uFEFF/, '')"));
+  ok('ciclo2: safeText neutraliza fórmula com espaços antes', x.safeText(' =2+2').startsWith("'") && x.safeText('Ana')==='Ana');
+  const ctx2 = vm.createContext({ console, TextEncoder, safeText: x.safeText });
+  const a2 = index.indexOf('const _crcTable'), b2 = index.indexOf('const _r2=');
+  vm.runInContext(index.slice(a2, b2), ctx2);
+  const bytes = vm.runInContext('buildXLSX', ctx2)([{ name:'Notas', rows:[['Aluno'],['Ana\u0000Silva']], widths:[20] }]);
+  ok('ciclo2: xlsx sem caractere de controle inválido no XML', Buffer.from(bytes).toString('utf8').includes('>AnaSilva</t>'));
+}
+
+
+// ---------- ciclo 3 (2027-01-01): gabarito / prova B / anulação / QR ----------
+{
+  const ctx = vm.createContext({ console });
+  const line = re => index.match(re)[0];
+  vm.runInContext(`
+    const DAY_SIZE = 90, TOTAL_QUESTIONS = 180;
+    const clamp = (v,a,b) => v<a?a:v>b?b:v;
+    const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+    let currentDay = 1, hasImage = false, geo = null, masterIssues = new Set();
+    const els = { activeQCount:{value:'5'}, maxGradeInput:{value:'10'} };
+    const $ = id => els[id] || null;
+    const keyInput = { value:'' };
+    const toasts = []; const toast = m => toasts.push(String(m));
+    const persist = () => {}; const updateDayUI = () => {}; const renderHistory = () => {};
+    const switchTab = () => {}; const runPipeline = () => {};
+    const syncInputs = () => { keyInput.value = S.key.slice(0,5); };
+    let confirmAnswer = true; const confirm = () => confirmAnswer;
+    const window = { confirm: () => confirmAnswer };
+    const dayOffset = () => (currentDay-1)*DAY_SIZE;
+    const autoCommitKey = () => {};
+    const S = { key:'ABCDE'+'A'.repeat(175), keyDefined:[true,false], qCount:5, maxGrade:10,
+      dayCounts:[5,90], dayMaxGrades:[10,10], orderB:['3,1,2,5,4',''], keyVersion:['A','A'],
+      keyOther:['',''], areas:'', records:[] };
+    const QR_TAG = 'KGAB1';
+    ${line(/const cleanKey = .*;/)}
+    ${extract(index, 'invalidKeyLetters')}
+    ${line(/const keyTotal = .*;/)}
+    ${line(/const keyScaleInput = .*;/)}
+    ${extract(index, 'recomputeRecordTotals')}
+    ${extract(index, 'offerRegradeRecords')}
+    ${extract(index, 'saveKey')}
+    ${extract(index, 'qrCheck')}
+    ${extract(index, 'buildKeyCode')}
+    ${extract(index, 'parseKeyCode')}
+    ${extract(index, 'applyKeyCode')}
+    ${extract(index, 'parseOrderMap')}
+    ${extract(index, 'shuffledKeyFromOrder')}
+    ${extract(index, 'remapAnswersToOriginal')}
+    ${extract(index, 'examVersion')}
+    ${extract(index, 'keySegment')}
+    ${extract(index, 'setKeySegment')}
+    ${extract(index, 'originalKeySegment')}
+    ${extract(index, 'originalKey')}
+    ${extract(index, 'refreshOtherKey')}
+    ${extract(index, 'keyBPreview')}
+    ${extract(index, 'toggleExamVersion')}
+    globalThis.__c3 = { S, els, keyInput, toasts, saveKey, toggleExamVersion, keyBPreview,
+      buildKeyCode, parseKeyCode, applyKeyCode, invalidKeyLetters, qrCheck };
+  `, ctx);
+  const x = ctx.__c3;
+  // A=ABCDE, ordem B 3,1,2,5,4 -> B=CABED. Vai p/ B, volta p/ A (cache), anula Q1 do A:
+  // o B tem de acompanhar (C*BED), não ficar com o cache velho CABED.
+  x.toggleExamVersion(); x.toggleExamVersion();
+  x.keyInput.value = '*BCDE'; x.saveKey(true);
+  const bAfterAnnul = x.keyBPreview(0);
+  x.toggleExamVersion();
+  ok('ciclo3: anular no gabarito A acompanha a prova B (cache não fica velho)',
+     bAfterAnnul === 'C*BED' && x.S.key.slice(0,5) === 'C*BED' && x.S.keyOther[0].slice(0,5) === '*BCDE',
+     JSON.stringify([bAfterAnnul, x.S.key.slice(0,5), x.S.keyOther[0].slice(0,5)]));
+  // QR exportado corrigindo B leva o gabarito A + flag de definido por dia
+  const code = x.buildKeyCode(), parsed = x.parseKeyCode(code);
+  ok('ciclo3: QR exporta gabarito A mesmo em B, com definido por dia (Dia 2 não definido)',
+     parsed.key.slice(0,5) === '*BCDE' && parsed.defined[0] === true && parsed.defined[1] === false,
+     JSON.stringify([parsed.key.slice(0,5), parsed.defined]));
+  const mk = (n,m,key) => { const b = ['KGAB1',n,m,key,''].join('|'); return b + '|' + x.qrCheck(b); };
+  ok('ciclo3: QR recusa nº de questões fracionário e código antigo sem flags ainda importa',
+     !!x.parseKeyCode(mk('5.5,90','10,10','A'.repeat(180))).err &&
+     x.parseKeyCode(mk('5,90','10,10','ABCDE'+'A'.repeat(175))).defined === null);
+  // Importar limpa versão/cache B e respeita flag de não definido
+  x.S.keyOther[0] = 'EDCBA' + 'A'.repeat(85);
+  const imp = x.applyKeyCode(code);
+  ok('ciclo3: importar gabarito volta p/ prova A, limpa cache B e mantém Dia 2 não definido',
+     imp && x.S.keyVersion[0] === 'A' && x.S.keyOther[0] === '' &&
+     x.S.keyDefined[0] === true && x.S.keyDefined[1] === false && x.S.key.slice(0,5) === '*BCDE',
+     JSON.stringify([x.S.keyVersion, x.S.keyDefined, x.S.key.slice(0,5)]));
+  // Letra inválida não salva deslocado; escala limitada a 1000
+  x.keyInput.value = 'ABFDEA';
+  const savedInvalid = x.saveKey(true);
+  const keyAfterInvalid = x.S.key.slice(0,5);
+  x.els.maxGradeInput.value = '99999'; x.keyInput.value = 'ABCDE'; x.saveKey(true);
+  ok('ciclo3: letra inválida bloqueia salvar deslocado e nota máxima tem teto 1000',
+     savedInvalid === false && keyAfterInvalid === '*BCDE' &&
+     x.invalidKeyLetters('ABFDEA').join() === 'F' && x.S.maxGrade === 1000,
+     JSON.stringify([savedInvalid, keyAfterInvalid, x.S.maxGrade]));
+  ok('ciclo3: folha-mestre marca gabarito definido e sincroniza outra versão',
+     index.includes('S.keyDefined[currentDay - 1] = true; // gabarito lido e salvo') &&
+     index.includes('refreshOtherKey(currentDay - 1);\n  persist();'));
+}
+
+
+// ---------- ciclo 4 (2027-01-01): acessibilidade / teclado ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(`
+    const document = { activeElement: null };
+    ${extract(index, 'modalKeydown')}
+    ${extract(index, 'restoreFocus')}
+    globalThis.__c4 = { modalKeydown, restoreFocus, document };
+  `, ctx);
+  const x = ctx.__c4;
+  const mkEl = name => ({ name, focused: false, getClientRects: () => [1],
+    focus() { this.focused = true; x.document.activeElement = this; } });
+  const els = [mkEl('a'), mkEl('b'), mkEl('c')];
+  const root = { querySelectorAll: () => els, contains: el => els.includes(el) };
+  const ev = (key, shiftKey = false) => ({ key, shiftKey, prevented: false,
+    preventDefault() { this.prevented = true; }, stopPropagation() {} });
+  let escaped = 0;
+  x.document.activeElement = els[2];
+  const tabEnd = ev('Tab'); x.modalKeydown(tabEnd, root, () => escaped++);
+  const wrappedToFirst = x.document.activeElement === els[0] && tabEnd.prevented;
+  const shiftTab = ev('Tab', true); x.modalKeydown(shiftTab, root, () => escaped++);
+  const wrappedToLast = x.document.activeElement === els[2] && shiftTab.prevented;
+  x.document.activeElement = els[1];
+  const tabMid = ev('Tab'); x.modalKeydown(tabMid, root, () => escaped++);
+  const esc = ev('Escape'); x.modalKeydown(esc, root, () => escaped++);
+  ok('ciclo4: diálogo prende Tab (volta ao início/fim), Esc fecha, Tab no meio passa',
+     wrappedToFirst && wrappedToLast && !tabMid.prevented && esc.prevented && escaped === 1,
+     JSON.stringify([wrappedToFirst, wrappedToLast, tabMid.prevented, escaped]));
+  ok('ciclo4: atalhos não roubam Ctrl/Cmd/Alt, select, Espaço em controle nem agem atrás de diálogo',
+     index.includes('if (e.ctrlKey || e.metaKey || e.altKey) return;') &&
+     index.includes("e.target.tagName === 'SELECT'") &&
+     index.includes("e.code === 'Space' && !onControl") &&
+     index.includes('if (e.defaultPrevented) return;') &&
+     index.includes(`document.querySelector('[aria-modal="true"]:not([hidden])')`));
+  ok('ciclo4: estado ligado/selecionado exposto (aria-pressed em filtros, modo, cantos, letras, câmera)',
+     index.includes("el.setAttribute('aria-pressed', String(n === active))") &&
+     index.includes("b.setAttribute('aria-pressed', String(on))") &&
+     index.includes("p.setAttribute('aria-pressed', String(on))") &&
+     index.includes('aria-pressed="${it.marked === o}"') &&
+     index.includes('aria-pressed="${cur === letter}"') &&
+     index.includes("autoBtn.setAttribute('aria-pressed'") &&
+     index.includes("aria-pressed=\"${selectedQNum === r.qNum}\""));
+  ok('ciclo4: linha do aluno sem botão dentro de botão; excluir diz de quem é',
+     !index.includes('class="rec-row" tabindex="0" role="button"') &&
+     index.includes('class="rec-name-btn"') &&
+     index.includes('aria-expanded="${!!isExp}"') &&
+     index.includes('aria-label="Excluir nota de ${esc(r.name)}"'));
+  ok('ciclo4: toast em região live fixa, QR é diálogo rotulado e campos QR têm rótulo',
+     index.includes('id="toastLive" role="status"') &&
+     index.includes("$('toastLive')") &&
+     index.includes('role="dialog" aria-modal="true" aria-label="${esc(label') &&
+     index.includes('id="qrPaste" aria-label=') && index.includes('id="classPaste" aria-label=') &&
+     index.includes('id="qrCodeText" aria-label=') && index.includes('id="classCodeText" aria-label='));
+  ok('ciclo4: alvos de toque >= 40px e azul primário com contraste (branco sobre #0369a1)',
+     index.includes('.filter-chip, .corner-pill, .btn-sm, .qe-btn { min-height: 40px; }') &&
+     index.includes('.qe-btn { min-width: 40px; height: 40px;') &&
+     index.includes('linear-gradient(135deg, #0369a1, #075985)') &&
+     index.includes('.filter-chip.active { background: #0369a1;'));
+}
+
+// ---------- ciclo 5 (2027-01-01): PWA / offline / service worker ----------
+// SW simulado em laboratório (mocks de caches/fetch): não é PWA instalado real.
+{
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const appVersion = index.match(/const APP_VERSION = '([\d.]+)'/)[1];
+  const mkSw = ({ online = true, seed = {} } = {}) => {
+    const listeners = {}, stores = new Map();
+    for (const [n, e] of Object.entries(seed)) stores.set(n, new Map(Object.entries(e)));
+    const norm = u => new URL(u, 'https://zelho.github.io/kuarahy-omr/').href;
+    const cacheObj = name => ({
+      addAll: async urls => { for (const u of urls) { if (!online) throw new Error('offline'); stores.get(name).set(norm(u), 'NET:' + u); } },
+      add: async u => { if (!online) throw new Error('offline'); stores.get(name).set(norm(u), 'NET:' + u); },
+      put: async (req, res) => stores.get(name).set(norm(typeof req === 'string' ? req : req.url), await res.clone().text()),
+      match: async req => { const b = stores.get(name).get(norm(typeof req === 'string' ? req : req.url)); return b === undefined ? undefined : new Response(b); },
+    });
+    const caches = {
+      open: async name => { if (!stores.has(name)) stores.set(name, new Map()); return cacheObj(name); },
+      keys: async () => [...stores.keys()],
+      delete: async name => stores.delete(name),
+      match: async (req, opts) => {
+        const url = norm(typeof req === 'string' ? req : req.url);
+        for (const m of stores.values()) {
+          if (m.has(url)) return new Response(m.get(url));
+          if (opts && opts.ignoreSearch) for (const [k, v] of m) if (k.split('?')[0] === url.split('?')[0]) return new Response(v);
+        }
+        return undefined;
+      },
+    };
+    const self = { location: new URL('https://zelho.github.io/kuarahy-omr/sw.js'),
+      addEventListener: (t, fn) => listeners[t] = fn,
+      skipWaiting: async () => { self._skipped = true; }, clients: { claim: async () => { self._claimed = true; } } };
+    const fetchMock = async req => { if (!online) throw new Error('offline'); return new Response('NET:' + (typeof req === 'string' ? req : req.url)); };
+    vm.runInNewContext(swSrc, { self, caches, fetch: fetchMock, URL, Response, Promise, console });
+    const fire = async (type, event = {}) => { let p; event.waitUntil = x => p = x; listeners[type](event); await p; };
+    const doFetch = async (url, mode = 'cors', method = 'GET') => {
+      let respP = null, intercepted = false;
+      listeners.fetch({ request: { method, url, mode }, respondWith: p => { intercepted = true; respP = p; } });
+      if (!intercepted) return { intercepted: false };
+      const r = await respP; return { intercepted: true, status: r.status, body: await r.text() };
+    };
+    return { listeners, stores, self, fire, doFetch };
+  };
+  const cacheName = 'kuarahy-omr-v' + appVersion;
+  const seeded = { [cacheName]: { 'https://zelho.github.io/kuarahy-omr/index.html': '<html>APP</html>' } };
+
+  // Versão consistente e assets essenciais existem de verdade no disco
+  const coreAssets = [...swSrc.match(/const CORE_ASSETS = \[([\s\S]*?)\]/)[1].matchAll(/'\.\/([^']*)'/g)].map(m => m[1]).filter(Boolean);
+  ok('ciclo5: versão igual em index/manifest/sw e assets do cache existem no disco',
+     manifest.version === appVersion && swSrc.includes(`const CACHE_NAME = '${cacheName}'`) &&
+     manifest.start_url === './index.html' && manifest.scope === './' &&
+     coreAssets.every(a => fs.existsSync(path.join(ROOT, a))) &&
+     manifest.icons.every(i => fs.existsSync(path.join(ROOT, i.src.replace('./', '')))),
+     JSON.stringify([appVersion, manifest.version, coreAssets]));
+
+  // Activate apaga só caches deste app (origem do GitHub Pages é compartilhada)
+  {
+    const env = mkSw({ seed: { [cacheName]: {}, 'kuarahy-omr-v0.0.1': {}, 'outro-projeto-v1': {} } });
+    await env.fire('activate');
+    ok('ciclo5: activate apaga cache velho do Kuarahy e preserva cache de outro projeto',
+       env.stores.has(cacheName) && !env.stores.has('kuarahy-omr-v0.0.1') && env.stores.has('outro-projeto-v1') && env.self._claimed === true,
+       [...env.stores.keys()].join(','));
+  }
+  // Offline: navegação cai p/ index guardado; worker/manifest fora do cache = 503, nunca HTML
+  {
+    const env = mkSw({ online: false, seed: seeded });
+    const nav = await env.doFetch('https://zelho.github.io/kuarahy-omr/', 'navigate');
+    const wrk = await env.doFetch('https://zelho.github.io/kuarahy-omr/omr-worker.js', 'same-origin');
+    const man = await env.doFetch('https://zelho.github.io/kuarahy-omr/manifest.json', 'same-origin');
+    ok('ciclo5: offline navegação usa index guardado; worker/manifest sem cache dão 503 (sem HTML disfarçado)',
+       nav.status === 200 && nav.body === '<html>APP</html>' && wrk.status === 503 && man.status === 503,
+       JSON.stringify([nav, wrk, man]));
+  }
+  // Outro site não é interceptado; POST também não
+  {
+    const env = mkSw({ online: false, seed: seeded });
+    const xo = await env.doFetch('https://exemplo.com/index.html', 'cors');
+    const xo2 = await env.doFetch('https://exemplo.com/foto.png', 'cors');
+    const post = await env.doFetch('https://zelho.github.io/kuarahy-omr/x', 'same-origin', 'POST');
+    ok('ciclo5: pedido p/ outro site e POST não são interceptados pelo SW',
+       !xo.intercepted && !xo2.intercepted && !post.intercepted, JSON.stringify([xo, xo2, post]));
+  }
+  // Online: código e CHANGELOG vêm da rede (não ficam velhos no cache da mesma versão)
+  {
+    const env = mkSw({ online: true, seed: { [cacheName]: {
+      'https://zelho.github.io/kuarahy-omr/CHANGELOG.md': 'VELHO',
+      'https://zelho.github.io/kuarahy-omr/icon-192.png': 'ICONE-CACHE' } } });
+    const chg = await env.doFetch('https://zelho.github.io/kuarahy-omr/CHANGELOG.md', 'same-origin');
+    const ico = await env.doFetch('https://zelho.github.io/kuarahy-omr/icon-192.png', 'same-origin');
+    ok('ciclo5: CHANGELOG rede-primeiro (não fica velho) e ícone cache-primeiro',
+       chg.body.startsWith('NET:') && ico.body === 'ICONE-CACHE', JSON.stringify([chg, ico]));
+  }
+  // Install guarda os essenciais; SKIP_WAITING só por mensagem
+  {
+    const env = mkSw({ online: true });
+    await env.fire('install');
+    const stored = [...(env.stores.get(cacheName) || new Map()).keys()];
+    env.listeners.message({ data: { type: 'OUTRA' } });
+    const notSkipped = env.self._skipped !== true;
+    env.listeners.message({ data: { type: 'SKIP_WAITING' } });
+    ok('ciclo5: install guarda essenciais e skipWaiting só com mensagem SKIP_WAITING',
+       coreAssets.every(a => stored.some(u => u.endsWith('/' + a))) && notSkipped && env.self._skipped === true,
+       stored.join(','));
+  }
+  ok('ciclo5: indicador offline, botão Depois e checagem de atualização ao voltar ao app',
+     index.includes('id="offlinePill" role="status" hidden') &&
+     index.includes("window.addEventListener('offline', syncOfflinePill)") &&
+     index.includes("window.addEventListener('online', syncOfflinePill)") &&
+     index.includes('id="btnPwaLater"') && index.includes("$('btnPwaLater')") &&
+     index.includes("updateViaCache: 'none'") &&
+     index.includes('reg.update().catch') &&
+     index.includes("document.addEventListener('visibilitychange'"));
+}
+
+// ---------- ciclo 6: núcleo sintético (orientação/escala/rotação/ruído) ----------
+{
+  const ctx6 = vm.createContext({ console, performance });
+  vm.runInContext([extract(index, 'createRingContrastTools'), extract(index, 'decideCore'), extract(index, 'createOMREngineCore')].join('\n'), ctx6);
+  const core6 = vm.runInContext('createOMREngineCore()', ctx6);
+  const warp = (sheet, fn) => { // fn(x,y)->[sx,sy] na folha original, bilinear
+    const out = new Uint8ClampedArray(sheet.W * sheet.H * 4);
+    for (let y = 0; y < sheet.H; y++) for (let x = 0; x < sheet.W; x++) {
+      const [sx, sy] = fn(x, y), i = (y * sheet.W + x) * 4;
+      if (sx < 0 || sy < 0 || sx >= sheet.W - 1 || sy >= sheet.H - 1) { out[i] = out[i + 1] = out[i + 2] = out[i + 3] = 255; continue; }
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+      for (let c = 0; c < 3; c++) { const p = (xx, yy) => sheet.rgba[(yy * sheet.W + xx) * 4 + c];
+        out[i + c] = p(x0, y0) * (1 - fx) * (1 - fy) + p(x0 + 1, y0) * fx * (1 - fy) + p(x0, y0 + 1) * (1 - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy; }
+      out[i + 3] = 255;
+    }
+    return { ...sheet, rgba: out };
+  };
+  const read6 = (sheet, corners = CORNERS) => {
+    const out = core6.handle({ cmd: 'loadAndRun', rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
+      corners: corners.map(c => ({ ...c })), cornerLocks: [false, false, false, false], qCount: 90, dayOffset: 0,
+      key: 'A'.repeat(180), calib: 0, masterCapture: false, skipSnap: false, needSnap: true, liveFast: false,
+      enhanceContrastOn: false, manual: {}, wantNorm: false }, () => {});
+    const marks = (out.results || []).slice(0, 90).map(r => r.marked);
+    return marks.filter((m, i) => m === sheet.truth[i]).length;
+  };
+  const base6 = syntheticSheet();
+  // Folha invertida 180° (cabeçalho embaixo): tinta do cabeçalho denuncia e corrige
+  ok('ciclo6: folha invertida 180° é relida na orientação certa',
+     read6(warp(base6, (x, y) => [base6.W - 1 - x, base6.H - 1 - y])) >= 88);
+  // Folha menor no quadro, em pé: margem branca embaixo não vira a folha
+  for (const f of [0.85, 0.7]) {
+    const small = warp(base6, (x, y) => [500 + (x - 500) / f, 700 + (y - 700) / f]);
+    ok(`ciclo6: folha em pé ocupando ${f} do quadro não é virada`,
+       read6(small, CORNERS.map(c => ({ x: 0.5 + (c.x - 0.5) * f, y: 0.5 + (c.y - 0.5) * f }))) >= 88);
+  }
+  // Grade no topo da foto (espaço branco sobrando embaixo), em pé
+  ok('ciclo6: folha em pé com espaço sobrando embaixo não é virada',
+     read6(warp(base6, (x, y) => [x, y + 120]), CORNERS.map(c => ({ x: c.x, y: c.y - 120 / 1400 }))) >= 88);
+  // Robustez: rotação 3° e ruído forte continuam lendo
+  const ang = 3 * Math.PI / 180, cos = Math.cos(ang), sin = Math.sin(ang);
+  ok('ciclo6: rotação de 3° continua lendo',
+     read6(warp(base6, (x, y) => { const dx = x - 500, dy = y - 700; return [500 + dx * cos + dy * sin, 700 - dx * sin + dy * cos]; })) >= 88);
+  let sd6 = 99; const rnd6 = () => (sd6 = (sd6 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const noisy = { ...base6, rgba: new Uint8ClampedArray(base6.rgba) };
+  for (let i = 0; i < noisy.rgba.length; i += 4) { const v = noisy.rgba[i] + (rnd6() * 2 - 1) * 40; noisy.rgba[i] = noisy.rgba[i + 1] = noisy.rgba[i + 2] = v; }
+  ok('ciclo6: ruído forte (±40) continua lendo', read6(noisy) >= 88);
+}
+
+// ---------- ciclo 7 (2027-01-01): dados locais / persistência ----------
+{
+  const exA = n => (index.includes('async function ' + n + '(') ? 'async ' : '') + extract(index, n);
+  const mkRec7 = (id, name, grade) => ({ id, name, grade, total: 45, ofTotal: 90,
+    answers: 'A'.repeat(180), key: 'A'.repeat(180), days: [null, null] });
+  const makeCtx7 = ({ lsData = {}, lsQuota = Infinity, idbState = null, idbStudents = [], idbFail = false } = {}) => {
+    const store = new Map(Object.entries(lsData));
+    const localStorage = {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => { v = String(v); let total = v.length;
+        for (const [kk, vv] of store) if (kk !== k) total += vv.length;
+        if (total > lsQuota) { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; }
+        store.set(k, v); },
+      removeItem: k => store.delete(k),
+    };
+    const ctx = vm.createContext({ console, localStorage, queueMicrotask, setTimeout, clearTimeout });
+    ctx.__store = store;
+    vm.runInContext(`
+      const DAY_SIZE = 90, TOTAL_QUESTIONS = 180;
+      const clamp = (v,a,b) => v<a?a:v>b?b:v;
+      let currentDay = 1;
+      const dayOffset = () => (currentDay-1)*DAY_SIZE;
+      const DEFAULT_CORNERS = [{x:.215,y:.085,label:'1-A'},{x:.785,y:.085,label:'46-E'},{x:.785,y:.915,label:'90-E'},{x:.215,y:.915,label:'45-A'}];
+      const S = { v:8, corners: DEFAULT_CORNERS.map(c=>({...c})), key:'A'.repeat(180), keyDefined:[false,false],
+        qCount:90, maxGrade:10, dayCounts:[90,90], dayMaxGrades:[10,10], dayCorners:[null,null], areas:'', skills:'',
+        orderB:['',''], keyVersion:['A','A'], keyOther:['',''], className:'', roster:[], classes:[], activeClassId:'',
+        examName:'', calib:0, autoSnap:false, sound:true, records:[] };
+      const LS_KEY = 'omr_zp_state_v8';
+      const LS_LEGACY = ['omr_zp_state_v7','omr_zp_state_v6','omr_zp_state_v5','omr_zp_state_v4'];
+      const PENDING_STUDENTS_KEY = 'omr_zp_pending_students_v1';
+      const dirtyStudentRecords = new Map();
+      let persistTimer = 0, lastAutoSnapshotAt = Date.now();
+      const statusLog = [], toastLog = [];
+      const setSaveStatus = t => statusLog.push(t);
+      const toast = m => toastLog.push(String(m));
+      const shouldAutoSnapshot = () => false;
+      const saveSnapshot = () => {};
+      const notifyOtherTabs = () => {};
+      const flushPersist = () => doFlushPersist();
+      let __idbState = ${JSON.stringify(idbState)}, __idbStudents = ${JSON.stringify(idbStudents)};
+      const __idbFail = ${idbFail};
+      const idbGet = async () => { if (__idbFail) throw new Error('idb quebrado'); return __idbState; };
+      const idbGetStudents = async () => { if (__idbFail) throw new Error('idb quebrado'); return __idbStudents; };
+      const idbSet = async v => { if (__idbFail) throw new Error('idb quebrado'); __idbState = v; };
+      const idbPutStudent = async rec => { if (__idbFail) throw new Error('idb quebrado');
+        if (!rec || typeof rec !== 'object' || !rec.id) throw new Error('sem id (DataError)');
+        const i = __idbStudents.findIndex(r=>r.id===rec.id); if (i>=0) __idbStudents[i]=rec; else __idbStudents.push(rec); };
+      const idbDeleteStudent = async id => { if (__idbFail) throw new Error('idb quebrado'); __idbStudents = __idbStudents.filter(r=>r.id!==id); };
+      ${extract(index, 'isValidQuad')}
+      ${extract(index, 'sanitizeStudents')}
+      ${extract(index, 'sanitizeClasses')}
+      ${extract(index, 'ensureClassesFromLegacy')}
+      ${extract(index, 'cornerLabelsForDay')}
+      ${extract(index, 'applyState')}
+      ${exA('loadState')}
+      ${extract(index, 'writePendingStudents')}
+      ${extract(index, 'applyPendingStudents')}
+      ${extract(index, 'removeLegacyLS')}
+      ${extract(index, 'writeLS')}
+      ${exA('doFlushPersist')}
+      globalThis.__x = { S, dirtyStudentRecords, applyState, loadState, applyPendingStudents, writeLS,
+        doFlushPersist, statusLog, toastLog, idb: () => ({ state: __idbState, students: __idbStudents }) };
+    `, ctx);
+    return ctx;
+  };
+  // Cópia leve sozinha (IDB quebrado + cota) não vira "Salvo ✓": avisa p/ exportar
+  {
+    const ctx = makeCtx7({ idbFail: true, lsQuota: 4000 });
+    ctx.__x.S.records = Array.from({ length: 30 }, (_, i) => mkRec7('r' + i, 'Aluno Sintético ' + i, 7));
+    await ctx.__x.doFlushPersist();
+    ok('ciclo7: salvamento só da cópia leve avisa em vez de "Salvo" (alunos não guardados)',
+       ctx.__x.statusLog.some(s => s.includes('Não consegui salvar')) &&
+       !ctx.__x.statusLog.some(s => s.startsWith('Salvo')) && ctx.__x.toastLog.length === 1,
+       JSON.stringify(ctx.__x.statusLog));
+  }
+  // Fila pendente corrompida não quebra a carga, não vira aluno lixo nem envenena o salvamento
+  {
+    let junkOk = true;
+    for (const payload of ['[null]', '["abc"]', '[["y",42]]', '{"a":1}']) {
+      const ctx = makeCtx7({ lsData: { omr_zp_pending_students_v1: payload } });
+      try { ctx.__x.applyPendingStudents(); } catch (e) { junkOk = false; }
+      await new Promise(r => setTimeout(r, 5));
+      if (ctx.__x.S.records.length || ctx.__x.dirtyStudentRecords.size) junkOk = false;
+    }
+    const ctx = makeCtx7({ lsData: { omr_zp_pending_students_v1: '[["x",{"name":"SemId","grade":5}]]' } });
+    ctx.__x.applyPendingStudents();
+    await new Promise(r => setTimeout(r, 5));
+    ok('ciclo7: fila pendente corrompida é ignorada e registro sem id ganha id e salva',
+       junkOk && ctx.__x.S.records.length === 1 && ctx.__x.S.records[0].id === 'x' &&
+       ctx.__x.idb().students.length === 1 && ctx.__x.statusLog.includes('Salvo ✓'),
+       JSON.stringify([junkOk, ctx.__x.S.records, ctx.__x.statusLog]));
+  }
+  // Chave atual corrompida cai p/ legada válida; alunos órfãos do IDB não somem
+  {
+    const legacy = JSON.stringify({ _ts: 100, className: 'Turma Legada', records: [mkRec7('l1', 'Legado', 8)] });
+    const c1 = makeCtx7({ idbFail: true, lsData: { omr_zp_state_v8: '{corrompido', omr_zp_state_v7: legacy } });
+    await c1.__x.loadState();
+    const c2 = makeCtx7({ idbState: null, idbStudents: [mkRec7('s1', 'Órfão', 9), mkRec7('s2', 'Órfã', 6)] });
+    await c2.__x.loadState();
+    ok('ciclo7: estado corrompido usa a cópia legada e aluno órfão do IndexedDB carrega',
+       c1.__x.S.className === 'Turma Legada' && c1.__x.S.records.length === 1 && c2.__x.S.records.length === 2,
+       JSON.stringify([c1.__x.S.className, c1.__x.S.records.length, c2.__x.S.records.length]));
+  }
+  // Cópia completa do localStorage mais nova ressincroniza o IDB (velho não volta por cima)
+  {
+    const lsFull = JSON.stringify({ _ts: 2000, records: [mkRec7('n1', 'Novo', 9)] });
+    const ctx = makeCtx7({ lsData: { omr_zp_state_v8: lsFull },
+      idbState: { _ts: 1000, records: [], _recordsStore: true },
+      idbStudents: [mkRec7('velho', 'Velho', 5)] });
+    await ctx.__x.loadState();
+    await new Promise(r => setTimeout(r, 5));
+    const students = ctx.__x.idb().students;
+    ok('ciclo7: cópia completa mais nova ressincroniza o IndexedDB (apaga velho, grava novo)',
+       ctx.__x.S.records.map(r => r.id).join() === 'n1' && students.length === 1 && students[0].id === 'n1',
+       JSON.stringify([ctx.__x.S.records.map(r => r.id), students.map(r => r.id)]));
+  }
+  // Cópias legadas liberam a cota p/ cópia completa; sem permissão p/ leve, completa antiga fica
+  {
+    const probe = makeCtx7({});
+    probe.__x.S.records = [mkRec7('a', 'Ana', 8)];
+    const fullLen = JSON.stringify(probe.__x.S).length;
+    const ctx = makeCtx7({ lsQuota: fullLen + 200, lsData: { omr_zp_state_v7: 'x'.repeat(5000) } });
+    ctx.__x.S.records = [mkRec7('a', 'Ana', 8)];
+    const wrote = ctx.__x.writeLS();
+    const oldFull = JSON.stringify({ _ts: 1, records: [mkRec7('a', 'Ana', 8)] });
+    const c2 = makeCtx7({ lsQuota: 4000, lsData: { omr_zp_state_v8: oldFull } });
+    c2.__x.S.records = Array.from({ length: 30 }, (_, i) => mkRec7('r' + i, 'Aluno Sintético ' + i, 7));
+    const wrote2 = c2.__x.writeLS(false);
+    ok('ciclo7: legado sai p/ caber a cópia completa e cópia completa antiga não rebaixa p/ leve',
+       wrote === 'full' && !ctx.__store.has('omr_zp_state_v7') &&
+       wrote2 === false && c2.__store.get('omr_zp_state_v8') === oldFull,
+       JSON.stringify([wrote, wrote2]));
+  }
+  // Cópia de segurança: poda antes de gravar (cota cheia de cópias velhas não bloqueia a nova)
+  {
+    const seg = index.slice(index.indexOf('async function doSaveSnapshot'), index.indexOf('let snapshotRenderSeq'));
+    ok('ciclo7: cópia de segurança poda as antigas antes de gravar a nova (5 no total)',
+       seg.indexOf('pruneSnapshots(await idbListSnapshots(), 4)') >= 0 &&
+       seg.indexOf('pruneSnapshots(await idbListSnapshots(), 4)') < seg.indexOf('idbPutSnapshot(snap)'));
+  }
+}
+
+// ---------- ciclo 8 (2027-01-01): lote / desempenho ----------
+{
+  const makeCtx8 = () => {
+    const ctx = vm.createContext({ console, setTimeout, Date });
+    vm.runInContext(`
+      let S = { qCount: 5, records: [], sound: true };
+      let hasImage = true, geo = {}, results = [], histDirty = false, autoSnapCooldown = 0;
+      let LIVE = { strict: true };
+      let dirtyStudentRecords = new Map();
+      const toasts = [], beeps = [], vib = [];
+      const clone = o => JSON.parse(JSON.stringify(o));
+      const $ = id => ({ value: '' });
+      const persist = () => {}, renderHistory = () => {}, updateDashboard = () => {}, updateBatchUI = () => {};
+      const toast = m => toasts.push(String(m));
+      const photoWarning = () => '';
+      const playBeep = f => beeps.push(f);
+      const navigator = { vibrate: p => vib.push(p) };
+      const ACTIONS = {};
+      let saveMode = 'ok', seq = 0;
+      function saveStudent() {
+        if (saveMode === 'fail') return undefined;
+        const rec = { id: 'r' + (++seq), name: 'x', grade: 8 };
+        S.records.push(rec); return rec;
+      }
+      const BATCH = { on: true, total: 0, processed: 0, review: [], last: null,
+        students: ['Ana', 'Bia', 'Caio'], index: 0, grades: [], lastSig: '', lastAt: 0, sawSheetLeave: true };
+      ${extract(index, 'batchSheetSignature')}
+      ${extract(index, 'batchFeedback')}
+      ${extract(index, 'undoLastBatch')}
+      ${'async ' + extract(index, 'processBatchPhoto')}
+      globalThis.__x = { S, BATCH, toasts, beeps, vib, processBatchPhoto, undoLastBatch,
+        setResults: r => results = r, setSave: m => saveMode = m };
+    `, ctx);
+    return ctx.__x;
+  };
+  const mk8 = low => ['A','B','C','D','E'].map(m => ({ marked: m, isActive: true, lowConfidence: !!low }));
+  // Folha p/ revisão apita grave + vibra longo; desfazer tira da revisão e do registro
+  {
+    const x = makeCtx8();
+    x.setResults(mk8(true));
+    await x.processBatchPhoto(true);
+    const revOk = x.BATCH.review.length === 1 && x.BATCH.processed === 0 &&
+      x.beeps.includes(440) && JSON.stringify(x.vib[0]) === '[90,60,90]';
+    x.undoLastBatch();
+    ok('ciclo8: lote — revisão apita grave/vibra longo e desfazer tira da lista de revisão',
+       revOk && x.BATCH.review.length === 0 && x.S.records.length === 0 && x.BATCH.index === 0,
+       JSON.stringify([x.BATCH.review.length, x.S.records.length, x.BATCH.index, x.beeps, x.vib]));
+  }
+  // Folha ok apita agudo + vibra curto e conta
+  {
+    const x = makeCtx8();
+    x.setResults(mk8(false));
+    await x.processBatchPhoto(true);
+    ok('ciclo8: lote — folha ok apita agudo/vibra curto e conta no contador',
+       x.BATCH.processed === 1 && x.beeps.includes(1320) && x.vib[0] === 30 && x.BATCH.grades.length === 1,
+       JSON.stringify([x.BATCH.processed, x.beeps, x.vib]));
+  }
+  // Falha ao salvar não conta, não pula o nome da lista e avisa que NÃO registrou
+  {
+    const x = makeCtx8();
+    x.setSave('fail');
+    x.setResults(mk8(false));
+    await x.processBatchPhoto(true);
+    x.setResults(mk8(true));
+    await x.processBatchPhoto(true);
+    ok('ciclo8: lote — falha ao salvar não conta, não pula nome nem vira revisão fantasma',
+       x.BATCH.processed === 0 && x.BATCH.index === 0 && x.BATCH.review.length === 0 &&
+       x.toasts.every(t => t.includes('NÃO registrada')),
+       JSON.stringify([x.BATCH.processed, x.BATCH.index, x.BATCH.review.length, x.toasts]));
+  }
+  // No lote, saveStudent não apita sucesso genérico nem recalcula Notas a cada folha
+  ok('ciclo8: lote — sem apito genérico e sem render pesado de Notas por folha',
+     index.includes('if (!silentBatch) playBeep(1120') &&
+     index.includes('if (silentBatch) { histDirty = true; updateDashboard(); }'));
+}
+
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);
