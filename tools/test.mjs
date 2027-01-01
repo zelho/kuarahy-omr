@@ -98,7 +98,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const self = { postMessage: m => msgs.push(m) };
   const ctx = vm.createContext({ console, self, performance });
   vm.runInContext(workerSrc, ctx);
-  ok('worker ready com versão 6.32.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.32.0', JSON.stringify(msgs[0]));
+  ok('worker ready com versão 6.33.0', msgs[0] && msgs[0].type === 'ready' && msgs[0].version === '6.33.0', JSON.stringify(msgs[0]));
   const sheet = syntheticSheet();
   self.onmessage({ data: {
     cmd: 'loadAndRun', seq: 1, rgbaBuffer: sheet.rgba.buffer.slice(0), imgW: sheet.W, imgH: sheet.H,
@@ -195,6 +195,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   vm.runInContext(`
     const fmt = (n, d = 1) => (Number.isFinite(+n) ? Number(n).toFixed(d).replace('.', ',') : '—');
     ${extract(index, 'reportFooter')}
+    ${extract(index, 'latestByStudent')}
     ${extract(index, 'buildRanking')}
     ${extract(index, 'studentReportText')}
     ${extract(index, 'rankingText')}
@@ -291,7 +292,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
 // ---------- lista de lançamento de notas (função pura) ----------
 {
   const ctx = vm.createContext({ console });
-  vm.runInContext(extract(index, 'buildLaunchList') + '\nglobalThis.__launch = buildLaunchList;', ctx);
+  vm.runInContext(extract(index, 'latestByStudent') + '\n' + extract(index, 'buildLaunchList') + '\nglobalThis.__launch = buildLaunchList;', ctx);
   const got = ctx.__launch([
     { name: 'Zeca "Zé" Silva', className: '9º A', grade: 7.5 },
     { name: '=cmd', className: '9º A', grade: 10, reviewPending: true },
@@ -339,7 +340,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 'x').cutoff === 7 &&
      ctx.__rec.recoveryText(ctx.__rec.buildRecoveryList([{ name: 'Ana', grade: 9 }], 7), {})
        .includes('Ninguém abaixo do corte') &&
-     ctx.__rec.buildRecoveryList(null, 99).cutoff === 10);
+     ctx.__rec.buildRecoveryList(null, 99).cutoff === 99);
 }
 
 // ---------- gabarito suspeito (função pura) ----------
@@ -1463,7 +1464,7 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      index.includes('copyDiscrimination:') && index.includes('renderDiscrimination();'));
 }
 
-// ---------- equilíbrio do gabarito (v6.32.0) ----------
+// ---------- equilíbrio do gabarito (v6.33.0) ----------
 {
   const ctx = vm.createContext({ console });
   vm.runInContext(['function fmt(v, d) { return (+v).toFixed(d == null ? 1 : d).replace(".", ","); }',
@@ -1492,12 +1493,12 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
      skew.days[0].runs.length === 1 && skew.days[0].runs[0].start === 1 && skew.days[0].runs[0].length === 5 &&
      skew.days[1].version === 'B' && skew.days[1].verdict === 'equilibrado',
      JSON.stringify(skew.days.map(d => [d.verdict, d.top, d.missing, d.runs])));
-  const txt = keyBalanceText(skew, { title: '9A · Prova 1', version: '6.32.0', date: '29/12/2026' });
+  const txt = keyBalanceText(skew, { title: '9A · Prova 1', version: '6.33.0', date: '29/12/2026' });
   ok('equilíbrio: texto com veredito, contagens, alertas e sem nome de aluno',
      txt.includes('Equilíbrio do gabarito — 9A · Prova 1') && txt.includes('desequilibrado') &&
      txt.includes('A: 8 (40,0%)') && txt.includes('nunca aparece(m): E') &&
      txt.includes('5× A a partir da Q1') && txt.includes('(prova B)') &&
-     txt.includes('sem nome de aluno') && txt.includes('v6.32.0'), txt);
+     txt.includes('sem nome de aluno') && txt.includes('v6.33.0'), txt);
   // atenção: sequência de 4 sem dominância; prova curta não julga; anulada quebra sequência
   const att = buildKeyBalance('AAAABCDABCDABCDABCDE' + 'A'.repeat(70),
     { dayCounts: [20, 90], keyDefined: [true, false] });
@@ -1513,11 +1514,51 @@ for (const [name, q, flip, min] of [['motor 90 questões', 90, false, 88], ['mot
   const empty = buildKeyBalance('A'.repeat(180), { dayCounts: [90, 90], keyDefined: [false, false] });
   ok('equilíbrio: sem gabarito definido avisa sem fingir conferência',
      empty.days.length === 0 && empty.verdict === null &&
-     keyBalanceText(empty, { version: '6.32.0' }).includes('Nenhum gabarito definido'));
+     keyBalanceText(empty, { version: '6.33.0' }).includes('Nenhum gabarito definido'));
   ok('equilíbrio: ligado na aba Notas (card, render e ações)',
      index.includes('id="keyBalanceList"') && index.includes('data-act="shareKeyBalance"') &&
      index.includes('data-act="copyKeyBalance"') && index.includes('shareKeyBalance:') &&
      index.includes('copyKeyBalance:') && index.includes('renderKeyBalance();'));
+}
+
+
+// ---------- ciclo 1 (2027-01-01): bordas de Notas ----------
+{
+  const ctx = vm.createContext({ console });
+  vm.runInContext(['latestByStudent', 'buildRanking', 'buildLaunchList', 'buildRecoveryList',
+    'buildCoordinationReport', 'buildEvolution'].map(n => extract(index, n)).join('\n') +
+    '\nglobalThis.__c1 = { buildRanking, buildLaunchList, buildRecoveryList, buildCoordinationReport, buildEvolution };', ctx);
+  const x = ctx.__c1;
+  const ranked = x.buildRanking([
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 5, total: 5, savedAt: '2026-02-01T12:00:00Z' },
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 8, total: 8, savedAt: '2026-02-02T12:00:00Z' },
+    { name: 'Bruno', className: '9A', examName: 'P1', grade: null, total: 0 },
+    { name: 'Caio', className: '9A', examName: 'P1', grade: '', total: 0 },
+    { name: 'Duda', className: '9A', examName: 'P2', grade: 9, total: 9, savedAt: '2026-03-01T12:00:00Z' },
+  ]);
+  ok('ciclo1: ranking ignora sem nota (não vira zero) e duplicata vale a mais recente',
+     ranked.length === 2 && ranked[0].rec.name === 'Duda' &&
+     ranked[1].rec.name === 'Ana' && ranked[1].rec.grade === 8, JSON.stringify(ranked));
+  const launch = x.buildLaunchList([
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 5, savedAt: '2026-02-01T12:00:00Z' },
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 8, savedAt: '2026-02-02T12:00:00Z' },
+    { name: 'Bruno', className: '9A', examName: 'P1', grade: null },
+  ]);
+  ok('ciclo1: lançamento sem nota duplicada; sem nota entra com nota vazia',
+     launch.count === 2 && launch.csv.includes('"8,00"') && !launch.csv.includes('"5,00"') &&
+     launch.csv.includes('"Bruno";"9A";""'), launch.csv);
+  const rec70 = x.buildRecoveryList([{ name: 'Ana', grade: 65 }, { name: 'Bruno', grade: 80 }], 70);
+  const coord70 = x.buildCoordinationReport(
+    [{ name: 'Ana', className: '9A', examName: 'P1', grade: 65, answers: '-'.repeat(180), days: [null, null] }], 70);
+  ok('ciclo1: corte acompanha escala >10 em recuperação e coordenação',
+     rec70.cutoff === 70 && rec70.below.length === 1 && coord70.cutoff === 70,
+     JSON.stringify([rec70.cutoff, coord70.cutoff]));
+  const evo = x.buildEvolution([
+    { name: 'Ana', className: '9A', examName: 'P1', grade: 70, savedAt: '2026-02-01T12:00:00Z' },
+    { name: 'Ana', className: '9A', examName: 'P2', grade: 35, savedAt: '2026-03-01T12:00:00Z' },
+  ], 70);
+  ok('ciclo1: evolução expõe escala p/ barra proporcional fora do 0–10',
+     evo.scale >= 70 && index.includes('e.avg / (got.scale || 10) * 100'), JSON.stringify(evo.scale));
 }
 
 console.log(`\n${pass} passaram, ${fail} falharam`);

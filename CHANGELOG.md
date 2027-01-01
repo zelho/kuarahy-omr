@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v6.33.0 - 2027-01-01
+
+- **Ciclo 1 de teste/análise (bordas de Notas)**: ranking não conta mais folha sem nota como zero (antes entrava no ranking e derrubava a média da turma); duplicata do mesmo aluno+turma+prova vale só a folha mais recente no ranking e na lista de lançamento (antes o lançamento levava duas notas do mesmo aluno para o diário).
+- Nota de corte em escala maior que 10 agora vale também em recuperação, acertos que faltam e relatório para a coordenação (antes essas três prendiam o corte em 10 mesmo com nota máxima configurada maior).
+- Barra da evolução proporcional à escala em uso (antes média 35 e 70 enchiam a barra igual fora do 0–10). Núcleo de leitura intocado; testes sintéticos de laboratório.
+
 ## v6.32.0 - 2026-12-29
 
 - **⚖️ Equilíbrio do gabarito** em Notas: conferência do **gabarito atual salvo neste aparelho**, por dia definido e questões ativas daquele dia — quantas respostas caem em cada letra **A–E** (contagem e %), quantas questões estão **anuladas** (fora da conta das letras), quais letras **nunca aparecem** e **sequências de 4 ou mais respostas iguais** seguidas, com a questão onde cada sequência começa. Mostra também a **prova ativa (A ou B)** de cada dia. Não depende de folhas salvas nem do filtro de turma e é só leitura: **nada é alterado** no gabarito, nas folhas nem nas notas.
